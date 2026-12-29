@@ -1,0 +1,104 @@
+.workspace .rail .brand{padding-right:16px}
+.workspace .navigation{margin-top:8px}
+@media(min-width:761px){.hub button.mobileHistory{display:none}}
+.safeBox{border:1px solid #aebeff36;background:#10204755;padding:16px;margin-bottom:16px;border-radius:16px;overflow-wrap:anywhere}
+.safeBox summary{font-weight:620;cursor:pointer;color:#a8dbff}
+.safeBox[open] summary{margin-bottom:20px}
+.safeBox p,.inviteGate p{font-size:.94rem;color:#bac8e3;line-height:1.55}
+.inviteGate .signForm h1{font-size:1.65rem}
+.inviteGate .signForm>p{margin:8px 0 16px}
+.signForm .switchAccount+.switchAccount{margin-top:11px}
+.signForm h1{overflow-wrap:anywhere}
+.mixTools button:last-child{margin-left:0;padding:10px 15px}
+dialog.listening{width:min(1120px,94vw);max-width:100vw;max-height:94dvh;background:#070e20;border-color:#759dd34d}
+dialog.listening.theatre{width:100vw;max-height:100dvh}
+.listening .inside{padding:30px clamp(18px,3vw,48px) 28px}
+.listening .dialogHead{margin:0 auto 15px}
+.listening .tabStrip{width:min(100%,620px);margin:0 auto 15px;background:#0003;border-radius:16px}
+.listening .tabStrip button{min-width:0;gap:7px;display:flex;align-items:center;justify-content:center;min-height:44px;font-size:.95rem;color:#c5cde4}
+.listening .tabStrip button[aria-pressed=true]{color:white;background:#579bff39}
+.listening .backdrop{opacity:.26;filter:blur(40px) saturate(1.35)}
+.listening .inside .stageGrid{display:grid;grid-template-columns:minmax(0,43fr) minmax(0,57fr);align-items:center;gap:clamp(22px,3.8vw,65px);width:100%;margin-inline:auto}
+.listening.theatre .inside .stageGrid{max-width:1550px;min-height:calc(100dvh - 218px)}
+.listening.theatre .inside .dialogHead{width:100%}
+.listening .stageGrid .screenArt{width:min(100%,52dvh);margin:12px auto}
+.listening .stageGrid .playSide{min-width:0}
+.listening .listenTrack .info strong{font-size:clamp(1.4rem,2.1vw,2.3rem);line-height:1.22;letter-spacing:-.04em}
+.listening .listenTrack .info small{font-size:1rem}
+.listening .playIdle{margin:16px auto}
+.listening .playerTools{gap:7px}
+.listening .playerTools button{border-radius:22px;padding:10px 14px}
+.listening .playerTools button:hover{background:#43639b82}
+.listening .listenActions{flex-wrap:wrap;justify-content:center;gap:8px}
+.listening .listenActions .videoFromPlayer{margin:14px 0 0}
+.listening .audioSettings{margin:14px 0 0;padding:18px;border:1px solid #87a7e83d;border-radius:20px;background:#071025bd;animation:rise .24s ease}
+.mixer{display:grid;gap:13px;font-size:.93rem}
+.mixer b,.mixer .link,.tempoInput{display:flex;gap:8px;align-items:center}
+.mixer small{font-size:.86rem;color:#abbdd8;line-height:1.4}
+.mixer .spread{flex-wrap:wrap}
+.audioSettings label.band{display:grid;align-items:center;grid-template-columns:90px minmax(0,1fr) 58px;gap:8px}
+.audioSettings input[type=range]{accent-color:#66c9ff;appearance:auto;min-height:28px;height:28px;margin:0;padding:0;border:0;background:none;cursor:pointer}
+.audioSettings output{text-align:right;font-size:.88rem;color:#a2e3ff;font-variant-numeric:tabular-nums}
+.tempoInput .secondary{flex-shrink:0}
+.mode-film .inside .stageGrid{grid-template-columns:minmax(0,1fr);gap:8px}
+.mode-film .playSide{width:min(100%,720px);margin:auto}
+.mode-film .listenTrack,.listening.serene .listenTrack{display:none}
+.filmBox{position:relative;display:grid;place-items:center}
+.filmBox button{display:block;width:min(100%,96dvh);border-radius:18px;overflow:hidden;background:#050812}
+.filmBox canvas{display:block;width:100%;height:auto}
+.filmBox span{position:absolute;color:#aad5ff;pointer-events:none}
+.mode-film.theatre .filmBox button{width:min(100%,109dvh)}
+.listening.serene .tabStrip{display:none}
+.listening .lines,.listening .leadIn{height:clamp(210px,41dvh,580px)}
+.listening .lines{mask-image:linear-gradient(transparent,#000 17%,#000 82%,transparent);scrollbar-width:none;overscroll-behavior:contain}
+.lines.timed{padding-block:16dvh 20dvh}
+.listening .lines button,.listening .lines p{font-size:clamp(1.38rem,2.1vw,2.4rem);line-height:1.24;letter-spacing:-.04em;padding:12px 0}
+.listening .lines button{transition:color .36s,opacity .36s,transform .4s cubic-bezier(.2,.8,.2,1);color:#e5efff;opacity:.46;transform-origin:left center;transform:scale(.91)}
+.listening .lines button[aria-current=true],.listening .lines button:hover{opacity:1;transform:scale(1);color:white}
+.equalIntro{height:62px;display:flex;align-items:center;gap:6px}
+.equalIntro i{height:42px;width:5px;border-radius:9px;background:linear-gradient(#a6edff,#5682ff);animation:introBeat 1.2s ease-in-out infinite alternate paused}
+.equalIntro i:nth-child(odd){height:24px}
+.equalIntro i:nth-child(3n){height:56px}
+.running .equalIntro i{animation-play-state:running}
+.leadIn span{font-variant-numeric:tabular-nums}
+@keyframes introBeat{0%{transform:scaleY(.21);opacity:.5}75%{transform:scaleY(1)}100%{transform:scaleY(.74)}}
+@media(min-width:851px){
+ .listening .playSide{max-height:calc(94dvh - 184px);overflow-y:auto;scrollbar-width:thin;padding:0 10px 8px;overscroll-behavior:contain}
+ .listening.mode-film .playSide{max-height:none;overflow:visible}
+ .listening:not(.mode-film) .miniArt{display:none}
+ .listening .stageGrid{min-height:min(56dvh,600px)}
+ .listening.mode-film .stageGrid{min-height:0}
+}
+@media(max-width:850px){
+ dialog.listening{width:calc(100% - 18px);max-height:96dvh}
+ .listening .inside{padding:25px 16px 21px}
+ .listening .inside .stageGrid{grid-template-columns:minmax(0,1fr);gap:2px}
+ .listening:not(.mode-full) .stageGrid .screenArt{display:none}
+ .listening .stageGrid .screenArt{width:min(100%,32dvh)}
+ .listening .tabStrip button{flex-direction:column;gap:4px;padding:8px 1px;font-size:.8rem}
+ .listening .tabStrip button:nth-child(3){flex:1}
+ .listening .tabStrip button:nth-child(4){flex:1.6}
+ .listening .playerTools button{font-size:.84rem;padding:9px 10px}
+ .listening .audioSettings{padding:12px}
+ .listening .audioSettings label.band{grid-template-columns:76px minmax(0,1fr) 46px;gap:6px;font-size:.85rem}
+ .audioSettings output{font-size:.79rem}
+ .listening .tabStrip button span{font-size:clamp(.72rem,3.1vw,.84rem)}
+ .listening .listenTrack .info small{font-size:.9rem}
+ .listening .audioSettings .split{display:grid;grid-template-columns:1fr 1fr}
+ .listening .theatre .inside{padding-block:30px}
+}
+@media(max-width:760px){
+ .workspace .navigation{margin-top:0}
+ .tools .icon{min-width:34px}
+ .header .tools .bellW{display:flex}
+ .mixTools button:last-child{padding:10px 12px}
+ .accessPane{padding-top:calc(35px + env(safe-area-inset-top))}
+ .atmos img{filter:none;opacity:.05}
+}
+@media(max-width:364px){.header .brand{font-size:.95rem;gap:3px}.tools .icon{min-width:32px;width:32px}.header .brand img{width:23px}.header .tools{gap:0}}
+@media(max-width:330px){.header .brand{font-size:0}}
+
+
+@media(max-width:540px){.workspace .feature{padding-top:27px}.listening .tabStrip button span{font-size:.77rem}.listening .tabStrip button:nth-child(4){flex:1.75}}
+@media(max-width:356px){.listening .tabStrip button:last-child span{font-size:.7rem}.listening .tabStrip button:last-child{flex:1.94}}
+@media(min-width:851px){.listening .playSide{scrollbar-color:#8eaffc50 transparent}}
