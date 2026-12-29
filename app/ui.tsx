@@ -1,4 +1,5 @@
 'use client'
+import {uploadPicture} from './image-upload'
 import React,{useEffect,useRef} from 'react'
 import {Heart,Pause,Play,X,UserRound} from 'lucide-react'
 export type Notify=(message:string)=>void
@@ -14,8 +15,9 @@ export async function read<T>(path='/api/music',options?:RequestInit):Promise<T>
 }
 export const post=(action:string,data:Record<string,unknown>={})=>read<{id?:string}>('/api/music',{method:'POST',headers:{'Content-Type':'application/json','x-music-client':'studio-v1'},body:JSON.stringify({...data,action})})
 export function upload(file:File,audio:boolean|'video'=false,progress?:(p:number)=>void):Promise<string>{
+ if(!audio)return uploadPicture(file,progress)
  return new Promise((resolve,reject)=>{
-  const max=audio?90:10
+  const max=90
   if(file.size>max*1048576){reject(Error('Размер файла должен быть до '+max+' МБ'));return}
   const xhr=new XMLHttpRequest()
   xhr.open('POST','/api/media?kind='+(audio==='video'?'video':audio?'audio':'image'))
@@ -36,7 +38,7 @@ export function upload(file:File,audio:boolean|'video'=false,progress?:(p:number
     else reject(Error(r.error||'Не удалось загрузить файл'))
    }catch{reject(Error(xhr.status===413?'Превышен размер файла':'Сбой при загрузке файла'))}
   }
-  xhr.onerror=()=>reject(Error('Проверь подключение к интернету'))
+  xhr.onerror=()=>reject(Error(navigator.onLine===false?'Устройство без сети':'Загрузка прервалась. Повтори сохранение'))
   xhr.send(file)
  })
 }

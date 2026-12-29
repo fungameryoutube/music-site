@@ -115,6 +115,18 @@ try{
  assert.ok(single.mine&&single.genre==='Хип-хоп'&&single.video===video&&own.albums.find(a=>a.id===single.album).singles)
  await send(video,'',401)
  assert.deepEqual(Buffer.from(await (await send(video,artist,206,null,{range:'bytes=1-7'})).arrayBuffer()),stub.subarray(1,8))
+ const pics=[]
+ for(const name of ['cover0','night']){
+  const bytes=await fs.readFile('public/art/'+name+'.webp')
+  const pic=(await (await upload('image',artist,bytes,'image/webp')).json()).url
+  pics.push(pic)
+ }
+ const {id:twoImages}=await mutate(artist,'album',{...base,cover:pics[0],background:pics[1]})
+ const createdAlbum=(await read(artist)).albums.find(a=>a.id===twoImages)
+ assert.deepEqual([createdAlbum.cover,createdAlbum.background],pics)
+ for(const pic of pics)await send(pic,artist)
+ await mutate(artist,'dropAlbum',{id:twoImages})
+ console.log('PASS Album with distinct cover and background')
  const {id:release}=await mutate(artist,'album',base)
  await mutate(artist,'track',{...input,id:t,album:release,position:2})
  assert.equal((await read(artist)).tracks.find(x=>x.id===t).position,2)

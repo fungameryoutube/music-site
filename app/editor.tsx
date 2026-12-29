@@ -1,4 +1,5 @@
 'use client'
+import {keepPicture} from './image-upload'
 import {VideoPreview} from './video'
 import {AccountOptions,SignForm,Access,ProfileMenu,Privacy} from './account'
 import React,{useEffect,useRef,useState} from 'react'
@@ -23,6 +24,8 @@ function Picture({title,src,file,set,clear,round,fail}:{title:string,src:string,
     e.target.value=''
     if(!f)return
     if(f.size>10485760||!fileTypes.split(',').includes(f.type)){fail('Выбери PNG, JPG, WebP, GIF, AVIF или BMP до 10 МБ');return}
+    if(!f.size){fail(title+' · Файл пуст. Выбери другое фото');return}
+    void keepPicture(f)
     fail('');set(f)
    }}/>
   </label>
@@ -173,7 +176,13 @@ function Editor({data,layer,open,change,notify,pause}:Props){
   if(song&&oldTrack?.locked&&mode==='public'&&!window.confirm('Открыть трек всему классу?'))return
   setBusy('Сохраняю…')
   try{
-   const first=cf?await upload(cf):cover, second=bf?await upload(bf):background
+   const sendPicture=async(f:File,label:string)=>{
+    try{
+     return await upload(f,false,n=>setBusy(label+(n<0?' · Повторная отправка…':' · Загружаю…')))
+    }catch(err){throw Error(label+' · '+msg(err))}
+   }
+   const first=cf?await sendPicture(cf,profile?'Аватар':'Обложка'):cover
+   const second=bf?await sendPicture(bf,'Фон'):background
    const video=vf?await upload(vf,'video',v=>setBusy('Загружаю клип · '+v+'%')):clip
    const audio=file?await upload(file,true,v=>setBusy('Загружаю аудио · '+v+'%')):oldTrack?.audio
    setBusy('Сохраняю…')
