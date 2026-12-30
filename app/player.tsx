@@ -233,7 +233,7 @@ export function PlayerBar({p,data,open,favorite}:Props){
  const [showVolume,volumePanel]=useState(false)
  const t=p.current
  const full=()=>open({kind:'full'})
- return <>{p.node}{t&&!p.blind&&<footer className="bar">
+ return <>{p.node}{t&&!p.blind&&<footer className={'bar'+(p.playing?' playing':'')}>
   <div className="shell barIn">
    <div className="barSong">
     <button className="song flex" onClick={full} aria-label={'Развернуть плеер · '+t.title} title="Развернуть плеер"><img src={imageFor(t,p.album)} alt="" onError={keepArt}/><span className="info"><strong>{t.title}</strong><small>{t.artist}</small></span></button>

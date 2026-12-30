@@ -1,9 +1,47 @@
 'use client'
 import React,{useEffect,useRef,useState} from 'react'
 export const styles=['Обложка','Винил','Кольца','Жидкий эквалайзер','Тоннель','Частицы','Горизонт']
+function still(){
+ return document.documentElement.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches
+}
 export function Atmosphere({art}:{art?:string}){
+ const ref=useRef<HTMLCanvasElement>(null)
+ useEffect(()=>{
+  const canvas=ref.current
+  if(!canvas||still())return
+  const ctx=canvas.getContext('2d')
+  if(!ctx)return
+  const c=ctx
+  const dots=Array.from({length:navigator.hardwareConcurrency<=4?28:46},(_,i)=>({x:Math.random(),y:Math.random(),v:.00004+i%7*.000012,s:.6+(i%5)*.35}))
+  let frame=0,w=0,h=0
+  const fit=()=>{
+   const dpr=Math.min(1.5,devicePixelRatio||1)
+   w=innerWidth;h=innerHeight
+   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
+   c.setTransform(dpr,0,0,dpr,0,0)
+  }
+  fit()
+  addEventListener('resize',fit)
+  const loop=()=>{
+   frame=requestAnimationFrame(loop)
+   if(document.hidden||still())return
+   c.clearRect(0,0,w,h)
+   for(const d of dots){d.y-=d.v;if(d.y<-.02){d.y=1.02;d.x=Math.random()}
+    c.beginPath();c.fillStyle='rgba(170,220,255,'+(.28+d.s*.1)+')';c.arc(d.x*w,d.y*h,d.s,0,Math.PI*2);c.fill()
+   }
+   c.strokeStyle='rgba(85,200,255,.14)';c.lineWidth=1
+   for(let i=0;i<dots.length;i++)for(let j=i+1;j<dots.length;j++){
+    const dx=(dots[i].x-dots[j].x)*w,dy=(dots[i].y-dots[j].y)*h
+    if(dx*dx+dy*dy<110*110){c.beginPath();c.moveTo(dots[i].x*w,dots[i].y*h);c.lineTo(dots[j].x*w,dots[j].y*h);c.stroke()}
+   }
+  }
+  frame=requestAnimationFrame(loop)
+  return ()=>{cancelAnimationFrame(frame);removeEventListener('resize',fit)}
+ },[])
  return <div className="atmos" aria-hidden>{art&&<img src={art} alt=""/>}
+  <canvas ref={ref}/>
   <svg viewBox="0 0 1200 480" preserveAspectRatio="none">{Array.from({length:13},(_,i)=><path key={i} d={'M-120 '+(300+i*5)+' C220 '+(480-i*19)+' 365 '+(0+i*12)+' 636 '+(186+i*4)+' S1000 '+(400-i*20)+' 1340 45'} fill="none" stroke={i%3?'#55c8ff':'#7659d8'} />)}</svg>
+  {Array.from({length:16},(_,i)=><i key={i} style={{left:(3+i*6.1)%97+'%',animationDelay:(-i*1.35)+'s',animationDuration:(14+i%5*2)+'s'}}/>)}
  </div>
 }
 export function Visualizer({audio,cover,index,live}:{audio:React.RefObject<HTMLAudioElement|null>,cover:string,index:number,live:boolean}){

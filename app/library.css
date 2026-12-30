@@ -1,8 +1,8 @@
 /* Library and player */
 .workspace{background:linear-gradient(165deg,#1125514d,transparent 450px),var(--bg)}
-.workspace .atmos{opacity:.26}
-.atmos svg{animation:none}
-.workspace .atmos img{display:none}
+.workspace .atmos{opacity:1}
+.workspace .atmos img{display:block;opacity:.16}
+.atmos canvas{position:absolute;inset:0;width:100%;height:100%}
 button svg.lucide{stroke-width:1.85}
 button:not(:disabled):active{filter:brightness(.85)}
 :where(button,a,summary,input,select,textarea):focus-visible,.select:focus-within{outline:2px solid #8ccaff;outline-offset:3px}
@@ -100,7 +100,7 @@ section[id]{scroll-margin-top:96px}
 .workspace .bar{animation:barIn .28s ease-out}
 .workspace .toast{animation:rise .2s ease-out}
 .workspace .tile,.workspace .trackRow,.workspace .mixItem,.workspace .navigation button,.workspace .railWorld button{transition:transform .18s ease,background .18s ease,color .18s ease,box-shadow .18s ease}
-.workspace .tile:hover{transform:translateY(-2px)}
+.workspace .tile:hover{transform:translateY(-6px)}
 .workspace .bar .whitePlay{transition:transform .16s ease,background .18s ease}
 .workspace .bar .whitePlay:hover{transform:scale(1.05)}
 @keyframes barIn{from{opacity:.4;transform:translateY(12px)}to{opacity:1;transform:none}}
