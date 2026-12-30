@@ -21,7 +21,7 @@ export function Grip({index,move,disabled=false}:{index:number,move:(i:number,de
   const el=e.currentTarget
   if(!el.hasPointerCapture(e.pointerId))return
   clear(el);hover(el,e.clientY).classList.add('dropTarget')
-  const box=el.closest('.queueRows')||document.scrollingElement
+  const box=el.closest('.queueRows, .playlistRows')||document.scrollingElement
   if(box){const rect=box.getBoundingClientRect(),limit=Math.min(innerHeight,rect.bottom)
    box.scrollBy(0,e.clientY>limit-75?16:e.clientY<Math.max(0,rect.top)+55?-16:0)}
  }}
@@ -71,9 +71,9 @@ export function Playlists({w,data,p,go,notify,addId}:WorldProps&{addId:string}){
   {!song&&current&&<div key={current.id} className="listDetail">
    <div className="spread"><h2>{current.name}</h2>{!!list.length&&<button className="primary compact" onClick={()=>p.start(list[0],list,0)}><Play size={16}/>Слушать</button>}</div>
    {!list.length&&<p>Здесь пока нет треков. Выбери первый из фонотеки</p>}
-   <div>{list.map((t,i)=><div className="playlistRow flex" key={t.id}>
+   <div className="playlistRows">{list.map((t,i)=><div className="playlistRow flex" key={t.id}>
     <Grip index={i} move={move} disabled={w.busy}/>
-    <button className="song flex" onClick={()=>p.toggle(t,list)}><img alt="" src={imageFor(t,data.albums.find(a=>a.id===t.album))}/><span className="info"><strong>{t.title}</strong><small>{t.artist}</small></span></button>
+    <button className="song flex" onClick={()=>p.toggle(t,list)}><img alt="" src={imageFor(t,data.albums.find(a=>a.id===t.album))} loading="lazy"/><span className="info"><strong>{t.title}</strong><small>{t.artist}</small></span></button>
     <Icon title={'Выше · '+t.title} disabled={!i||w.busy} onClick={()=>move(i,-1)}><ChevronUp size={18}/></Icon>
     <Icon title={'Ниже · '+t.title} disabled={i===list.length-1||w.busy} onClick={()=>move(i,1)}><ChevronDown size={18}/></Icon>
     <Icon title={'Убрать · '+t.title} disabled={w.busy} onClick={()=>save(current,current.ids.filter(id=>id!==t.id),'Трек убран')}><X size={17}/></Icon>

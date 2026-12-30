@@ -264,7 +264,7 @@ dialog::backdrop{background:#010512ad}
  .content{padding-top:7px}
  .bar{bottom:calc(var(--nav) + env(safe-area-inset-bottom));padding:0;background:#131c31fb;box-shadow:none}
  .barIn{width:calc(100% - 24px);gap:8px}
- .bar .transport .prev,.bar .rightControls{display:none}
+ .bar .rightControls{display:none}
  .bar .queueMini{display:flex;width:38px;height:42px}
  .barSong{gap:4px}
  .barSong .song{gap:10px;overflow:hidden}

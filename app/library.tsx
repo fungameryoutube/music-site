@@ -7,7 +7,7 @@ import {Bell,ListMusic,Orbit,History,AudioLines,ChevronDown,ChevronLeft,ChevronR
 import {type Album,type Catalog,type Track,imageFor,numTracks,clock,albumOrder,roleName} from '@/lib/music'
 import {usePlayer,PlayerBar,Listening} from './player'
 import {Tools} from './editor'
-import {Icon,Like,State,Avatar,Modal,read,post,worldPost,msg,type Change,type Layer} from './ui'
+import {Icon,Like,State,Avatar,Modal,read,post,worldPost,msg,keepArt,type Change,type Layer} from './ui'
 
 const navigation=[
  ['home','Главная',House],['tracks','Треки',Music2],['likes','Избранное',Heart],['albums','Альбомы',Disc3],['mine','Мои релизы',AudioLines]
@@ -31,7 +31,7 @@ function recs(tracks:Track[],recent:string[],likes:string[]){
  return tracks.filter(t=>scores.has(t.genre)&&!known.has(t.id)).sort((a,b)=>scores.get(b.genre)!-scores.get(a.genre)!).slice(0,5)
 }
 export default function Library({initial}:{initial:Catalog}){
- const [data,setData]=useState(initial)
+ const [data,setData]=useState(()=>!initial.signedIn?{...initial,likes:guestLikes()}:initial)
  const [page,setPage]=useState('home')
  const [layer,showLayer]=useState<Layer|null>(null)
  const [q,setQ]=useState('')
@@ -66,7 +66,8 @@ export default function Library({initial}:{initial:Catalog}){
  const albums=data.albums.filter(a=>!a.singles)
  const searching=page==='search', mine=page==='mine',liked=page==='likes'
  const album=albums.find(a=>page==='album/'+a.id)
- const isHome=page==='home'||page.startsWith('album/')&&!album
+ const missingAlbum=page.startsWith('album/')&&!album
+ const isHome=page==='home'
  const current=player.current
  const filter=normalize(q)
  const artists=searching&&filter?Array.from(new Set(tracks.flatMap(t=>t.artist.split(',').map(n=>n.trim())).filter(Boolean))).map(name=>{
@@ -79,7 +80,7 @@ export default function Library({initial}:{initial:Catalog}){
  const pop=()=>{if(!search.current?.offsetWidth)go('search');else search.current.focus()}
  const releaseTracks=(a:Album)=>albumOrder(tracks.filter(t=>t.album===a.id))
  const listA=albums.filter(a=>searching?normalize(a.title+' '+a.artist).includes(filter):liked?likes.includes(a.id):mine?a.mine:true)
- const listT=(liked||mine?visible:tracks).filter(t=>searching?normalize([t.title,t.artist,t.genre,t.mood,t.lyrics,lookup(t)?.title].join(' ')).includes(filter):liked?likes.includes(t.id):mine?t.mine:page!=='tracks'||!genre||t.genre===genre)
+ const listT=(liked||mine||searching?visible:tracks).filter(t=>searching?(!t.locked||t.mine)&&normalize([t.title,t.artist,t.genre,t.mood,t.lyrics,lookup(t)?.title].join(' ')).includes(filter):liked?likes.includes(t.id):mine?t.mine:page!=='tracks'||!genre||t.genre===genre)
  if(liked){
   listA.sort((a,b)=>likes.indexOf(a.id)-likes.indexOf(b.id))
   listT.sort((a,b)=>likes.indexOf(a.id)-likes.indexOf(b.id))
@@ -106,6 +107,9 @@ export default function Library({initial}:{initial:Catalog}){
  useEffect(()=>{
   const visit=()=>{
    const to=route()
+   if(to.startsWith('album/')&&!data.albums.some(a=>!a.singles&&a.id===to.slice(6))){
+    setPage(to);open(null);return
+   }
    if(to==='renew-recovery'){
     history.replaceState(null,'','/#home');open({kind:'security'});return
    }
@@ -145,27 +149,35 @@ export default function Library({initial}:{initial:Catalog}){
   window.addEventListener('stm-words',words)
   return ()=>{window.removeEventListener('hashchange',visit);window.removeEventListener('pageshow',restore);window.removeEventListener('stm-words',words)}
  },[])
- useEffect(()=>{
-  const fn=(e:KeyboardEvent)=>{
-   if(layer||player.blind||e.ctrlKey||e.altKey||e.metaKey)return
-   if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName||'')){if(e.key==='Escape')go('home');return}
-   if(e.key==='/'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();pop()}
-   if(current&&!e.repeat){
-    if(e.code==='KeyM')player.setMuted(!player.muted)
-    if(e.code==='KeyQ')open({kind:'queue'})
-    if(e.code==='KeyR')player.setRepeat((player.repeat+1)%3)
-    if(e.code==='KeyS')player.setShuffle(!player.shuffle)
-   }
-   if(current&&['ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();const step=e.code==='ArrowRight'?1:-1;if(e.shiftKey)player.move(step);else player.seek(Math.max(0,Math.min(current.duration,player.time+step*5)))}
-   if(e.code==='Space'&&!e.repeat&&document.activeElement?.tagName!=='BUTTON'){
-    e.preventDefault()
-    if(current)player.toggle()
-    else if(context.length)player.start(context[0],context)
-   }
+ const keys=useRef<(e:KeyboardEvent)=>void>(()=>{})
+ keys.current=(e:KeyboardEvent)=>{
+  if(player.blind||e.ctrlKey||e.altKey||e.metaKey)return
+  const typing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName||'')
+  if(typing){
+   if(e.key==='Escape'){(document.activeElement as HTMLElement).blur();if(searching&&!q)go('home')}
+   return
   }
+  const overlay=layer&&!['queue','comments','lyrics','film','full'].includes(layer.kind)
+  if(overlay)return
+  if(e.key==='/'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();pop()}
+  if(current&&!e.repeat){
+   if(e.code==='KeyM')player.setMuted(!player.muted)
+   if(e.code==='KeyQ')open({kind:'queue'})
+   if(e.code==='KeyR')player.setRepeat((player.repeat+1)%3)
+   if(e.code==='KeyS')player.setShuffle(!player.shuffle)
+  }
+  if(current&&['ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();const step=e.code==='ArrowRight'?1:-1;if(e.shiftKey)player.move(step);else player.seek(Math.max(0,Math.min(current.duration,(player.audio.current?.currentTime||0)+step*5)))}
+  if(e.code==='Space'&&!e.repeat&&document.activeElement?.tagName!=='BUTTON'){
+   e.preventDefault()
+   if(current)player.toggle()
+   else if(context.length)player.start(context[0],context)
+  }
+ }
+ useEffect(()=>{
+  const fn=(e:KeyboardEvent)=>keys.current(e)
   document.addEventListener('keydown',fn)
-  return ()=>document.removeEventListener('keydown',fn)
- })
+  return ()=>{document.removeEventListener('keydown',fn);if(toast.current)clearTimeout(toast.current)}
+ },[])
  const change:Change=async(action,body={})=>{
   const result=await post(action,body)
   const fresh=await read<Catalog>()
@@ -179,10 +191,13 @@ export default function Library({initial}:{initial:Catalog}){
   pending.current.add(id)
   const active=!likes.includes(id)
   const toggle=(items:string[],on:boolean)=>on?[id,...items.filter(v=>v!==id)]:items.filter(v=>v!==id)
-  setData(prev=>({...prev,likes:toggle(prev.likes,active)}))
+  setData(prev=>{
+   const next=toggle(prev.likes,active)
+   if(!signedIn)try{localStorage.setItem(guestKey,JSON.stringify(next))}catch{}
+   return {...prev,likes:next}
+  })
   try{
    if(signedIn)await post('like',{id,active})
-   else localStorage.setItem(guestKey,JSON.stringify(toggle(likes,active)))
    notify(active?'Добавлено в избранное':'Удалено из избранного')
   }catch(e){setData(prev=>({...prev,likes:toggle(prev.likes,!active)}));notify(msg(e))}
   finally{pending.current.delete(id)}
@@ -202,7 +217,7 @@ export default function Library({initial}:{initial:Catalog}){
    const on=player.current?.album===a.id
    return <article className="tile" key={a.id}>
     <button className="tileButton" onClick={()=>go('album/'+a.id)}>
-     <div className="tileImg"><img src={art(a)} alt="" loading="lazy"/>{on&&player.playing&&<Playing/>}</div>
+     <div className="tileImg"><img src={art(a)} alt="" loading="lazy" onError={keepArt}/>{on&&player.playing&&<Playing/>}</div>
      <strong>{a.title}</strong>
      <small>{a.artist}</small>
      <small>{a.year}<span>·</span>{numTracks(list.length)}</small>
@@ -218,7 +233,7 @@ export default function Library({initial}:{initial:Catalog}){
    return <div className={'trackRow'+(on?' playing':'')} key={t.id}>
     {album&&<span className="index">{i+1}</span>}
     <button className="song flex" onClick={()=>player.toggle(t,queue)} title={(on?'Пауза · ':'Слушать · ')+t.title}>
-     <span className="rowArt"><img src={imageFor(t,a)} alt=""/><span>{on?<Playing/>:<State playing={false} size={17}/>}</span></span>
+     <span className="rowArt"><img src={imageFor(t,a)} alt="" loading="lazy" onError={keepArt}/><span>{on?<Playing/>:<State playing={false} size={17}/>}</span></span>
      <span className="info"><strong>{t.title}</strong><small>{t.artist}{t.genre&&<span className="smallGenre"> · {t.genre}</span>}</small></span>
     </button>
     {!album&&a&&<button className="trackAlbum" onClick={()=>go('album/'+a.id)}>{a.title}</button>}
@@ -286,7 +301,7 @@ export default function Library({initial}:{initial:Catalog}){
     {world&&<World key={page} {...props}/>}
     {isHome&&<>
      {latest&&<section aria-label="Новый трек" className="feature">
-      <img className="featureBg" alt="" src={latest.background||lookup(latest)?.background||imageFor(latest,lookup(latest))}/>
+      <img className="featureBg" alt="" src={latest.background||lookup(latest)?.background||imageFor(latest,lookup(latest))} onError={keepArt}/>
       <div className="featureWords">
        <div className="eyebrow"><AudioLines size={18}/> Новый трек</div>
        <h1 className={latest.title.length>32?'longTitle':''}><button title={latest.title} onClick={()=>open({kind:'full',id:latest.id})}>{latest.title}</button></h1>
@@ -298,8 +313,8 @@ export default function Library({initial}:{initial:Catalog}){
        </div>
       </div>
       <button className={'sleeve'+(latest===current&&player.playing?' spinning':'')} aria-label="Открыть трек" onClick={()=>open({kind:'full',id:latest.id})}>
-       <span className="disc"><img alt="" src={imageFor(latest,lookup(latest))}/></span>
-       <img alt="" className="sleeveArt" src={imageFor(latest,lookup(latest))} fetchPriority="high"/>
+       <span className="disc"><img alt="" src={imageFor(latest,lookup(latest))} onError={keepArt}/></span>
+       <img alt="" className="sleeveArt" src={imageFor(latest,lookup(latest))} fetchPriority="high" onError={keepArt}/>
       </button>
      </section>}
      {signedIn&&<HomeMix {...props} data={{...data,tracks}}/>}
@@ -314,8 +329,8 @@ export default function Library({initial}:{initial:Catalog}){
       {(admin||album.mine)&&<button className="link" onClick={()=>open({kind:'album',id:album.id})}><Pencil size={16}/>Изменить альбом</button>}
      </div>
      <section className="albumHead">
-      <img src={album.background||art(album)} className="featureBg" alt=""/>
-      <img src={art(album)} style={progress>0?{boxShadow:'0 0 '+(12+progress*40)+'px #1677ffa6',outline:'2px solid #55c8ff90',filter:'saturate('+(1+.32*progress)+')'}:undefined} className="recordCover"  alt=""/>
+      <img src={album.background||art(album)} className="featureBg" alt="" onError={keepArt}/>
+      <img src={art(album)} style={progress>0?{boxShadow:'0 0 '+(12+progress*40)+'px #1677ffa6',outline:'2px solid #55c8ff90',filter:'saturate('+(1+.32*progress)+')'}:undefined} className="recordCover"  alt="" onError={keepArt}/>
       <div className="recordInfo">
        <div className="eyebrow">Альбом{progress>0?' · Прослушано '+Math.round(progress*100)+'%':''}</div>
        <h1>{album.title}</h1>
@@ -336,7 +351,8 @@ export default function Library({initial}:{initial:Catalog}){
       {context.length?trackRows(context):<p className="muted">В альбоме пока нет треков</p>}
      </section>
     </>}
-    {!world&&!isHome&&!album&&<>
+    {missingAlbum&&empty('Альбом не найден','Возможно, релиз скрыт или ссылка устарела')}
+    {!world&&!isHome&&!album&&!missingAlbum&&<>
      {searching&&<div className="mobileField"><Search size={20}/><input placeholder="Трек, альбом, исполнитель" aria-label="Поиск по каталогу" autoFocus value={q} onChange={e=>setQ(e.target.value)}/><Icon title="Закрыть поиск" onClick={()=>go('home')}><X size={18}/></Icon></div>}
      {liked&&signedIn&&<button className="link blue phoneLists" onClick={()=>go(routeTo('playlists'))}><ListMusic size={19}/>Плейлисты</button>}
      <div className={'pageHead spread'+(liked?' heartHead':'')}>

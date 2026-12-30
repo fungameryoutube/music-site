@@ -20,6 +20,7 @@ section[id]{scroll-margin-top:96px}
 .listTabs small,.listDetail .compact{flex-shrink:0}
 .listDetail{display:grid;gap:15px;grid-template-columns:minmax(0,1fr)}
 .listDetail details .listForm{margin-block:14px}
+.playlistRows{max-height:min(52vh,520px);overflow:auto;padding-right:2px}
 .playlistRow,.queueRow{border-radius:12px;padding:6px;gap:6px}
 .playlistRow .song{flex:1;overflow:hidden;gap:12px}
 .playlistRow img{height:44px;width:44px;object-fit:cover;border-radius:8px}
@@ -95,3 +96,13 @@ section[id]{scroll-margin-top:96px}
 }
 @media(max-width:360px){.bar .barSong .song img,.playlistRow img{display:none}.workspace .tools{gap:0}}
 @media(prefers-reduced-motion:reduce){.skeleton{animation:none}}
+.workspace .content{animation:rise .28s ease-out}
+.workspace .bar{animation:barIn .28s ease-out}
+.workspace .toast{animation:rise .2s ease-out}
+.workspace .tile,.workspace .trackRow,.workspace .mixItem,.workspace .navigation button,.workspace .railWorld button{transition:transform .18s ease,background .18s ease,color .18s ease,box-shadow .18s ease}
+.workspace .tile:hover{transform:translateY(-2px)}
+.workspace .bar .whitePlay{transition:transform .16s ease,background .18s ease}
+.workspace .bar .whitePlay:hover{transform:scale(1.05)}
+@keyframes barIn{from{opacity:.4;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.workspace .content,.workspace .bar,.workspace .toast{animation:none}.workspace .tile:hover,.workspace .bar .whitePlay:hover{transform:none}}
+[data-motion=off] .workspace .content,[data-motion=off] .workspace .bar,[data-motion=off] .workspace .toast{animation:none}

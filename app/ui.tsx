@@ -51,8 +51,15 @@ export function Like({active,click,style=''}:{active:boolean,click:()=>void,styl
 export function State({playing,size=20}:{playing:boolean,size?:number}){
  return playing?<Pause size={size} fill="currentColor" strokeWidth={2.5}/>:<Play size={size} fill="currentColor" strokeWidth={2.2} style={{transform:'translateX(1px)'}}/>
 }
+export const artFallback='/art/blue.webp'
+export function keepArt(e:React.SyntheticEvent<HTMLImageElement>){
+ const el=e.currentTarget
+ if(!el.src.endsWith(artFallback))el.src=artFallback
+}
 export function Avatar({url,name}:{url?:string|null,name?:string|null}){
- return url?<img className="avatar" src={url} alt=""/>:<span className="avatar">{name?name.charAt(0).toUpperCase():<UserRound size={19}/>}</span>
+ const [broken,setBroken]=React.useState(false)
+ React.useEffect(()=>setBroken(false),[url])
+ return url&&!broken?<img className="avatar" src={url} alt="" onError={()=>setBroken(true)}/>:<span className="avatar">{name?name.charAt(0).toUpperCase():<UserRound size={19}/>}</span>
 }
 export function Modal({title,children,close,wide=false,extra='',locked=false}:{title:string,children:React.ReactNode,close:()=>void,wide?:boolean,extra?:string,locked?:boolean}){
  const ref=useRef<HTMLDialogElement>(null)

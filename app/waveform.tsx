@@ -1,7 +1,7 @@
 'use client'
 import React,{useEffect,useMemo,useState} from 'react'
 import {clock,vocalCues,type Track} from '@/lib/music'
-import type {Player} from './player'
+import {usePlayerTime,type Player} from './player'
 
 const peaks=new Map<string,number[]>()
 async function decode(t:Track,signal:AbortSignal){
@@ -29,7 +29,8 @@ export function Waveform({t,p}:{t:Track,p:Player}){
  const [bars,set]=useState<number[]|undefined>(peaks.get(key))
  const cues=useMemo(()=>vocalCues(t.lyrics||''),[t.lyrics])
  const live=p.current?.id===t.id
- const time=live?p.time:0
+ const now=usePlayerTime(p)
+ const time=live?now:0
  const jump=(v:number)=>live?p.seek(v):p.start(t,[t],v)
  useEffect(()=>{
   if(peaks.has(key)){set(peaks.get(key));return}

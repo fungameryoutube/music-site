@@ -350,12 +350,12 @@ export function Tools(props:Props){
  if(layer.kind==='access'&&data.signedIn)return <Access {...props}/>
  if(layer.kind==='clip'){
   const t=data.tracks.find(track=>track.id===layer.id)
-  if(!t?.video)return null
+  if(!t?.video)return <Modal title="Клип" close={()=>open(null)}><p className="empty small">Этот клип сейчас недоступен</p></Modal>
   return <Modal title={t.title} close={()=>open(null)} wide><video className="clipPlayer" controls autoPlay playsInline src={t.video} onPlay={props.pause}/></Modal>
  }
  if(layer.kind==='video'&&data.studio){
   const t=data.tracks.find(track=>track.id===layer.id)
-  if(!t)return null
+  if(!t)return <Modal title="Видео" close={()=>open(null)}><p className="empty small">Этот трек сейчас недоступен</p></Modal>
   const a=data.albums.find(album=>album.id===t.album)
   return <VideoPreview song={{...t,cover:imageFor(t,a),background:bgFor(t,a)}} close={()=>open(layer.album?{kind:'studio',album:layer.album}:{kind:'full'})}/>
  }
