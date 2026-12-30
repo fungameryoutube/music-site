@@ -7,7 +7,7 @@ import {worldPost} from './ui'
 import React,{useEffect,useState,useRef,useMemo} from 'react'
 import {ChevronDown,ChevronUp,X,Music2,Film,Clapperboard,MessageCircle,Volume1,Volume2,VolumeX,Shuffle,SkipBack,SkipForward,Repeat,Repeat1,ListMusic,Mic2,Maximize2,Trash2,Send,Check,LoaderCircle,AudioLines} from 'lucide-react'
 import {bgFor,clock,imageFor,vocalCues,leadIn,cueIndex,numTracks,type Catalog,type Track,type CommentRow} from '@/lib/music'
-import {Icon,Like,Modal,State,Avatar,read,msg,type Open,type Layer,type Change,type Notify} from './ui'
+import {Icon,Like,Modal,State,Avatar,read,msg,keepArt,type Open,type Layer,type Change,type Notify} from './ui'
 
 export function usePlayer(data:Catalog,notify:Notify){
  const audio=useRef<HTMLAudioElement>(null)
@@ -17,13 +17,25 @@ export function usePlayer(data:Catalog,notify:Notify){
  const [id,setId]=useState(order[0]||'')
  const [playing,setPlaying]=useState(false)
  const [time,setTime]=useState(0)
+ const clockAt=useRef(0)
+ const watchers=useRef(new Set<(seconds:number)=>void>())
+ const writeTime=(seconds:number)=>{
+  clockAt.current=seconds
+  watchers.current.forEach(fn=>fn(seconds))
+ }
+ const onTime=useRef((fn:(seconds:number)=>void)=>{
+  watchers.current.add(fn)
+  fn(clockAt.current)
+  return ()=>{watchers.current.delete(fn)}
+ }).current
  const [speed,rate]=useState(1)
  const [sleep,setSleep]=useState(0)
  const [blind,mask]=useState(false)
  const stopAt=useRef(0)
  const managed=useRef(false)
  const lastSave=useRef(0)
- const resumeKey='stm.resume.'+data.username
+ const slot=data.username||'guest'
+ const resumeKey='stm.resume.'+slot
  useEffect(()=>{
   if(!sleep)return
   const stop=()=>{audio.current?.pause();setSleep(0);notify('Таймер остановил музыку')}
@@ -34,11 +46,12 @@ export function usePlayer(data:Catalog,notify:Notify){
  },[sleep])
  useEffect(()=>{const el=audio.current!;el.preservesPitch=true;el.defaultPlaybackRate=speed;el.playbackRate=speed},[speed])
  const [volume,setVolume]=useState(.75)
+ const [muted,setMuted]=useState(false)
  const [original,setOriginal]=useState<string[]|null>(null)
  const shuffle=!!original
  const [recent,setRecent]=useState<string[]>([])
  const counted=useRef('')
- const recentKey='stm.recent.'+data.username
+ const recentKey='stm.recent.'+slot
  useEffect(()=>{
   try{const before=JSON.parse(localStorage.getItem(recentKey)||'[]');if(Array.isArray(before))setRecent(before.slice(0,40))}catch{}
   const reset=()=>{setRecent([])}
@@ -47,7 +60,6 @@ export function usePlayer(data:Catalog,notify:Notify){
  },[recentKey])
 
  const [repeat,setRepeat]=useState(0)
- const [muted,setMuted]=useState(false)
  const [loading,setLoading]=useState(false)
  const current=data.tracks.find(t=>t.id===id&&t.audio)
  const album=data.albums.find(a=>a.id===current?.album)
@@ -57,7 +69,7 @@ export function usePlayer(data:Catalog,notify:Notify){
  const update=(tracks:Track[])=>{setOrder(tracks.map(t=>t.id));setOriginal(null)}
  function enqueue(t:Track,next=false){
   if(!current){start(t,[t]);return}
-  if(t.id===current.id){notify('Этот трек уже играет');return}
+  if(t.id===current.id){notify(playing?'Этот трек уже играет':'Этот трек уже в плеере');return}
   const rest=queue.filter(row=>row.id!==t.id)
   rest.splice(next?rest.indexOf(current)+1:rest.length,0,t)
   update(rest)
@@ -83,22 +95,24 @@ export function usePlayer(data:Catalog,notify:Notify){
  },[current,blind,data.tracks])
  useEffect(()=>{
   if(!audio.current)return
-  let v=null;try{v=localStorage.getItem('super-volume')}catch{}
+  let v=null,mute=null
+  try{v=localStorage.getItem('super-volume');mute=localStorage.getItem('super-muted')}catch{}
   if(v!=null&&isFinite(+v)&&+v>=0&&+v<=1)setVolume(+v)
+  if(mute==='1')setMuted(true)
  },[])
  useEffect(()=>{
   const el=audio.current!
   el.volume=volume;el.muted=muted
-  try{localStorage.setItem('super-volume',String(volume))}catch{}
+  try{localStorage.setItem('super-volume',String(volume));localStorage.setItem('super-muted',muted?'1':'0')}catch{}
  },[volume,muted])
  useEffect(()=>{
   const el=audio.current!
   if(!current){
    if(el.hasAttribute('src')){el.pause();el.removeAttribute('src');el.load()}
    if('mediaSession' in navigator)navigator.mediaSession.metadata=null
-   setTime(0);setPlaying(false);return
+   writeTime(0);setTime(0);setPlaying(false);return
   }
-  if(el.getAttribute('src')!==current.audio){el.pause();el.src=current.audio;setTime(0);setPlaying(false)}
+  if(el.getAttribute('src')!==current.audio){el.pause();el.src=current.audio;writeTime(0);setTime(0);setPlaying(false)}
   if('mediaSession' in navigator&&'MediaMetadata'in window){
    navigator.mediaSession.metadata=blind?new MediaMetadata({title:'Угадай трек'}):new MediaMetadata({title:current.title,artist:current.artist,album:album?.title,artwork:[{src:imageFor(current,album)}]})
   }
@@ -112,7 +126,7 @@ export function usePlayer(data:Catalog,notify:Notify){
     const el=audio.current!
     el.src=t.audio
     el.currentTime=saved.time
-    setTime(saved.time)
+    writeTime(saved.time);setTime(saved.time)
    }
   }catch{}
  },[resumeKey])
@@ -125,8 +139,8 @@ export function usePlayer(data:Catalog,notify:Notify){
   if(tracks)update(tracks)
   if(t.id!==id||el.ended||at===0)counted.current=''
   setId(t.id)
-  if(el.getAttribute('src')!==t.audio){el.src=t.audio;setTime(0)}
-  if(typeof at==='number'){el.currentTime=at;setTime(at)}
+  if(el.getAttribute('src')!==t.audio){el.src=t.audio;writeTime(0);setTime(0)}
+  if(typeof at==='number'){el.currentTime=at;writeTime(at);setTime(at)}
   setLoading(true)
   void el.play().then(()=>setLoading(false)).catch(e=>{
    if(e.name!=='AbortError'){setLoading(false);setPlaying(false);notify('Не удалось воспроизвести трек. Проверь формат аудио')}
@@ -140,7 +154,11 @@ export function usePlayer(data:Catalog,notify:Notify){
   }
   else start(t,tracks)
  }
- function seek(t:number){audio.current!.currentTime=t;setTime(t)}
+ function seek(t:number){
+  const next=Math.max(0,Math.min(duration||t,t))
+  audio.current!.currentTime=next
+  writeTime(next);setTime(next)
+ }
  function move(delta:number,auto=false){
   if(!current)return
   const i=queue.findIndex(t=>t.id===current.id)
@@ -162,7 +180,7 @@ export function usePlayer(data:Catalog,notify:Notify){
  },[current,shuffle,repeat,order,data])
  const node=<audio ref={audio} preload="none" onTimeUpdate={e=>{
   const seconds=e.currentTarget.currentTime
-  setTime(seconds)
+  writeTime(seconds)
   if(stopAt.current&&seconds>=stopAt.current){e.currentTarget.pause();return}
   if(blind)return
   if(current&&playing&&seconds>0&&Date.now()-lastSave.current>1000){
@@ -181,8 +199,16 @@ export function usePlayer(data:Catalog,notify:Notify){
   }
  }}
   onPlaying={()=>{setPlaying(true);setLoading(false)}} onPause={()=>{setPlaying(false);setLoading(false)}} onEnded={()=>move(1,true)}
-  onWaiting={()=>{if(!audio.current?.paused)setLoading(true)}} onError={()=>setLoading(false)}/>
- return {tone,blind,mask,managed,speed,rate,sleep,setSleep,current,album,duration,time,playing,queue,audio,enqueue,update,recent,toggle,start,move,seek,volume,muted,shuffle,repeat,setMuted,setVolume,setRepeat,setShuffle,node,loading,pause:()=>audio.current?.pause()}
+  onWaiting={()=>{if(!audio.current?.paused)setLoading(true)}} onError={()=>{
+   setLoading(false);setPlaying(false)
+   notify('Не удалось загрузить аудио. Проверь файл трека')
+  }}/>
+ return {tone,blind,mask,managed,speed,rate,sleep,setSleep,current,album,duration,time,onTime,clockAt,playing,queue,audio,enqueue,update,recent,toggle,start,move,seek,volume,muted,shuffle,repeat,setMuted,setVolume,setRepeat,setShuffle,node,loading,pause:()=>audio.current?.pause()}
+}
+export function usePlayerTime(p:Player){
+ const [now,setNow]=useState(p.clockAt.current)
+ useEffect(()=>p.onTime(setNow),[])
+ return now
 }
 export type Player=ReturnType<typeof usePlayer>
 export type Favorite=(id:string)=>void
@@ -200,7 +226,8 @@ function Controls({p}:{p:Player}){
  </div>
 }
 function Timeline({p}:{p:Player}){
- return <div className="timeline"><time>{clock(p.time)}</time><Slider val={p.time} max={p.duration} set={p.seek} label="Позиция в треке" step={.02}/><time>{clock(p.duration)}</time></div>
+ const time=usePlayerTime(p)
+ return <div className="timeline"><time>{clock(time)}</time><Slider val={time} max={p.duration} set={p.seek} label="Позиция в треке" step={.02}/><time>{clock(p.duration)}</time></div>
 }
 export function PlayerBar({p,data,open,favorite}:Props){
  const [showVolume,volumePanel]=useState(false)
@@ -209,7 +236,7 @@ export function PlayerBar({p,data,open,favorite}:Props){
  return <>{p.node}{t&&!p.blind&&<footer className="bar">
   <div className="shell barIn">
    <div className="barSong">
-    <button className="song flex" onClick={full} aria-label={'Развернуть плеер · '+t.title} title="Развернуть плеер"><img src={imageFor(t,p.album)} alt=""/><span className="info"><strong>{t.title}</strong><small>{t.artist}</small></span></button>
+    <button className="song flex" onClick={full} aria-label={'Развернуть плеер · '+t.title} title="Развернуть плеер"><img src={imageFor(t,p.album)} alt="" onError={keepArt}/><span className="info"><strong>{t.title}</strong><small>{t.artist}</small></span></button>
     <Like active={data.likes.includes(t.id)} click={()=>favorite(t.id)}/>
    </div>
    <div className="middle"><Controls p={p}/><Timeline p={p}/></div>
@@ -271,6 +298,7 @@ function Comments({data,t,change,open,at,jump}:{data:Catalog,t:Track,change:Chan
    </div>
   </form>
   {error&&<p role="alert" className="error">{error}</p>}
+  {!loaded&&!error&&<p className="empty small" role="status">Загружаем комментарии…</p>}
   {loaded&&!rows.length&&<p className="empty small">Комментариев пока нет</p>}
   {rows.map(r=><article className="comment" key={r.id}><Avatar url={r.avatar} name={r.nickname}/><div>
    <div className="flex"><b>{r.nickname||'Аноним'}</b><time>{new Date(r.created).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time></div>
@@ -352,7 +380,7 @@ function Queue({p,data}:{p:Player,data:Catalog}){
   {p.queue.map((t,i)=><div className={'queueRow flex'+(t===p.current?' selected':'')} key={t.id}>
    <Grip index={i} move={move}/>
    <button className="libraryRow" onClick={()=>p.toggle(t)}>
-    <div className="queueArt"><img alt="" src={imageFor(t,data.albums.find(a=>a.id===t.album))}/>{t===p.current&&<State playing={p.playing} size={16}/>}</div>
+    <div className="queueArt"><img alt="" src={imageFor(t,data.albums.find(a=>a.id===t.album))} loading="lazy" onError={keepArt}/>{t===p.current&&<State playing={p.playing} size={16}/>}</div>
     <span className="info"><strong>{t.title}</strong><small>{t.artist}</small></span>
    </button>
    <Icon title={'Выше · '+t.title} disabled={!i} onClick={()=>move(i,-1)}><ChevronUp size={18}/></Icon>
@@ -371,9 +399,11 @@ export function Listening({layer,p,open,data,change,favorite,context}:Props&{lay
  const [settings,show]=useState(false)
  useEffect(()=>{try{select(Number(localStorage.getItem('stm.visual'))||0)}catch{}},[])
  const [follow,setFollow]=useState(false)
+ const now=usePlayerTime(p)
  const fixed=layer.id&&!follow?data.tracks.find(t=>t.id===layer.id):null
  const t=fixed||p.current
- if(!t)return null
+ useEffect(()=>{if(!t)open(null)},[t,open])
+ if(!t)return <Modal title="Трек" close={()=>open(null)}><p className="empty small">Этот трек сейчас недоступен</p></Modal>
  if(layer.kind==='queue')return <Modal title="Очередь" close={()=>open(null)} extra="queueDialog"><Queue data={data} p={p}/></Modal>
  const album=data.albums.find(a=>a.id===t.album)
  const live=t.id===p.current?.id
@@ -382,7 +412,7 @@ export function Listening({layer,p,open,data,change,favorite,context}:Props&{lay
  const actual=context.includes(t)?context:[t]
  const play=()=>{setFollow(true);if(layer.at!==undefined&&!follow)p.start(t,[t],layer.at,layer.at+15);else p.toggle(t,live?undefined:actual)}
  const share=async(part=false)=>{
-  const url=location.origin+'/#'+(part?'clip/'+t.id+'/'+Math.floor(p.time):'song/'+t.id)
+  const url=location.origin+'/#'+(part?'clip/'+t.id+'/'+Math.floor(now):'song/'+t.id)
   try{await navigator.clipboard.writeText(url);copy(part?'Ссылка на фрагмент скопирована':'Ссылка скопирована')}catch{window.prompt('Ссылка',url)}
  }
  const more=(album:string)=>open({kind:'world',album,id:t.id})
@@ -398,11 +428,11 @@ export function Listening({layer,p,open,data,change,favorite,context}:Props&{lay
   <div className="playSide">
   {layer.at!==undefined&&!follow&&<p>Фрагмент с {clock(layer.at)} · до 15 секунд</p>}
   <div className={'listenTrack flex '+(isFull?'mainSong':'')}>
-   {!isFull&&<button className="miniArt" onClick={play} aria-label={live&&p.playing?'Пауза':'Играть'}><img src={cover} alt=""/><State playing={live&&p.playing}/></button>}
+   {!isFull&&<button className="miniArt" onClick={play} aria-label={live&&p.playing?'Пауза':'Играть'}><img src={cover} alt="" onError={keepArt}/><State playing={live&&p.playing}/></button>}
    <span className="info"><strong>{t.title}</strong><small>{t.artist}{t.genre?' · '+t.genre:''}</small></span>
    <Like active={data.likes.includes(t.id)} click={()=>favorite(t.id)}/>
   </div>
-  {tab==='comments'&&<Comments at={live?p.time:0} jump={activate} key={t.id} t={t} data={data} change={change} open={open}/>}
+  {tab==='comments'&&<Comments at={live?now:0} jump={activate} key={t.id} t={t} data={data} change={change} open={open}/>}
   {tab==='lyrics'&&<Lines key={t.id} t={t} p={p} seek={activate} edit={edit?()=>open({kind:'track',id:t.id}):undefined}/>}
   {tab!=='comments'&&(live?<div className="largeControls"><Timeline p={p}/><Controls p={p}/></div>:<button className="primary playIdle" onClick={play}><State playing={false} size={16}/>Слушать</button>)}
   {tab!=='comments'&&<>

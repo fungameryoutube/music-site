@@ -101,7 +101,7 @@ export function Rooms({w,p,data,id,go}:WorldProps&{id:string}){
  const [room,update]=useState<Bag>(),[error,fail]=useState(''),[name,title]=useState(''),[guests,allow]=useState(''),[about,describe]=useState('')
  const [text,write]=useState(''),[busy,wait]=useState(false),[follow,sync]=useState(false),[playlist,mode]=useState(false)
  const player=useRef(p);player.current=p
- const drift=useRef(0),last=useRef(0),ending=useRef(false)
+ const drift=useRef(0),last=useRef(0),ending=useRef(false),misses=useRef(0)
  const tracks=data.tracks.filter(t=>t.audio&&!t.locked)
  const rooms=w.feed.filter(r=>r.kind==='room')
  const ids=room?.list as string[]||[]
@@ -119,8 +119,8 @@ export function Rooms({w,p,data,id,go}:WorldProps&{id:string}){
   if(!id)return
   let done=false
   async function poll(){
-   try{const r=await read<Bag>('/api/world?room='+encodeURIComponent(id));if(!done)receive(r)}
-   catch(e){if(!done){fail(msg(e));sync(false);player.current.pause()}}
+   try{const r=await read<Bag>('/api/world?room='+encodeURIComponent(id));if(!done){misses.current=0;receive(r)}}
+   catch(e){if(!done){misses.current++;fail(msg(e));if(misses.current>=3){sync(false);player.current.pause()}}}
   }
   void poll();const job=setInterval(poll,2600)
   return ()=>{done=true;clearInterval(job);player.current.managed.current=false}
@@ -154,7 +154,7 @@ export function Rooms({w,p,data,id,go}:WorldProps&{id:string}){
   }
   p.rate(1)
   if(p.current!==active||!p.playing)p.start(active,[active],Math.max(0,elapsed))
-  else if(Math.abs(p.time-elapsed)>1.25)p.seek(elapsed)
+  else if(Math.abs((p.audio.current?.currentTime??p.clockAt.current)-elapsed)>1.25)p.seek(elapsed)
  },[room,follow])
  if(!id)return <>
   {error&&<p className="error">{error}</p>}
@@ -176,7 +176,7 @@ export function Rooms({w,p,data,id,go}:WorldProps&{id:string}){
   <small>Ведущий — {room.host} · В комнате {room.members.join(', ')}</small>
   {host&&room.members.length>1&&<select value="" aria-label="Передать управление" onChange={e=>send('transfer',{login:e.target.value})}><option value="">Передать управление</option>{room.members.filter((x:string)=>x!==data.username).map((n:string)=><option key={n}>{n}</option>)}</select>}
   <div className="panelW"><h3>{active?.title||'Ведущий ещё не выбрал трек'}</h3>
-   <div className="rowW">{host&&active&&<button onClick={()=>command(active,!room.playing,p.current===active?p.time:room.offset)}>{room.playing?'Пауза':'Продолжить'}</button>}
+   <div className="rowW">{host&&active&&<button onClick={()=>command(active,!room.playing,p.current===active?(p.audio.current?.currentTime??p.clockAt.current):room.offset)}>{room.playing?'Пауза':'Продолжить'}</button>}
    {host&&next&&<button onClick={()=>command(next)}>{active?'Следующий':'Начать эфир'}</button>}
    <button aria-pressed={follow} onClick={()=>{if(follow)p.pause();sync(!follow)}}>{follow?'Отключить синхронизацию':'Слушать вместе'}</button>
    {queue.length>0&&<button onClick={()=>{sync(false);p.start(queue[0],queue)}}>Слушать отдельно</button>}</div>

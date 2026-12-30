@@ -253,6 +253,7 @@ export function World(props:WorldProps){
  const secretTracks=tracks.filter(t=>t.locked)
  const challenges=[...w.challenges,...w.locked.map((id,i)=>({id,question:'Код релиза · '+(i+1)}))]
  const key=challenges.some(c=>c.id===secret)&&secret||challenges[0]?.id
+ if(!data.signedIn)return <div className="empty"><Orbit size={42}/><h2>Музыкальный мир доступен после входа</h2><p>Войди, чтобы открыть плейлисты, комнаты и историю прослушиваний</p><button className="primary" onClick={()=>open({kind:'auth'})}>Войти</button></div>
  return <div className="world">
   <div className="worldTop">{tab!=='main'&&<button className="link" onClick={()=>link('main')}><Orbit size={18}/>Музыкальный мир</button>}
   <h1>{titles[tab]||titles.main}</h1></div>
