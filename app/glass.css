@@ -1,0 +1,52 @@
+/* Liquid glass, depth covers, and the WebGL stage. */
+.stage{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .6s ease}
+.stage.on{opacity:1}
+.stage canvas{display:block;width:100%;height:100%}
+.workspace,.entrance{position:relative}
+.workspace>*:not(.stage):not(.atmos):not(.rail):not(.bar){position:relative;z-index:1}
+.entrance .accessPane{position:relative;z-index:2}
+.workspace .rail{z-index:6}
+.workspace .bar{z-index:10}
+.workspace .atmos{z-index:0;opacity:.55}
+.rail,.bar,.searchBox,.feature,.albumHead,.bondMap,.mixItem,.tile,.dialog,.listening,.accessPane{
+ background-image:linear-gradient(145deg,rgba(214,232,255,.16),rgba(18,32,64,.28) 42%,rgba(8,14,28,.2));
+}
+.rail,.bar,.searchBox,.feature,.albumHead,.bondMap,.mixItem,dialog,.listening{
+ border-color:rgba(186,220,255,.34);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -18px 40px rgba(8,20,48,.28),0 18px 40px rgba(2,8,20,.28);
+ backdrop-filter:blur(18px) saturate(1.35);
+}
+.rail,.bar{background-color:rgba(8,14,28,.46)}
+.searchBox,.feature,.albumHead,.bondMap,.mixItem{background-color:rgba(10,18,40,.42)}
+.workspace{background:linear-gradient(165deg,#11255133,transparent 450px),rgba(5,8,18,.62)}
+.entrance{background:rgba(3,5,17,.42)}
+.gateArt{z-index:1}
+.feature,.albumHead,.bondMap,.mixItem,.tileImg,.sleeve,.searchBox{position:relative}
+.feature:before,.bondMap:before,.mixItem:before,.tileButton:after,.searchBox:after,.bar:after{
+ content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+ background:radial-gradient(420px circle at var(--sx,30%) var(--sy,20%),rgba(255,255,255,.28),transparent 42%);
+ mix-blend-mode:screen;opacity:.55;
+}
+.feature,.sleeve,.tile,.bondLinks button,.bondCore{transform-style:preserve-3d;transition:transform .18s ease,box-shadow .18s ease}
+.sleeve{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(calc(var(--ry,0deg) - 12deg)) rotate(-4deg)}
+.tile{perspective:800px}
+.tileButton{position:relative;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transform-style:preserve-3d}
+.tileImg{box-shadow:0 16px 28px rgba(0,0,0,.38),0 0 0 1px rgba(190,220,255,.18)}
+.tile:hover .tileImg{box-shadow:0 22px 36px rgba(0,0,0,.46),0 0 24px rgba(85,200,255,.22)}
+.bondCore,.bondLinks button{transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+.albumHead{animation:albumIn .42s cubic-bezier(.2,.7,.2,1)}
+@keyframes albumIn{from{opacity:.2;transform:perspective(900px) rotateX(8deg) scale(.96)}to{opacity:1;transform:none}}
+.spatialViz{display:grid;place-items:center}
+.spatialViz canvas{width:min(100%,420px);height:auto;aspect-ratio:1}
+.spatialViz .spatialCover{position:absolute;z-index:1;width:42%;aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 0 0 1px rgba(190,220,255,.35),0 12px 30px rgba(0,0,0,.35)}
+[data-gfx=performance] .rail,[data-gfx=performance] .bar,[data-gfx=performance] .feature,[data-gfx=performance] dialog{
+ backdrop-filter:blur(10px) saturate(1.15)
+}
+[data-gfx=performance] .stage{opacity:.72}
+@media(prefers-reduced-motion:reduce){.stage{display:none}.albumHead{animation:none}.sleeve,.tileButton,.bondCore,.bondLinks button{transform:none}}
+[data-motion=off] .stage{display:none}
+[data-motion=off] .sleeve,[data-motion=off] .tileButton,[data-motion=off] .bondCore,[data-motion=off] .bondLinks button{transform:none}
+@media(max-width:760px){
+ .sleeve{transform:rotate(-4deg)}
+ .tileButton,.bondCore,.bondLinks button{transform:none}
+}

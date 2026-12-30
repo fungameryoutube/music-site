@@ -1,8 +1,9 @@
 'use client'
-import React,{useEffect,useRef,useState} from 'react'
+import React,{lazy,Suspense,useEffect,useRef,useState} from 'react'
 import {InvitationGate} from './account'
 import {World,HomeMix,useWorld,routeTo} from './world'
 import {Atmosphere} from './visuals'
+const Stage=lazy(()=>import('./stage').then(m=>({default:m.Stage})))
 import {Bell,ListMusic,Orbit,History,AudioLines,ChevronDown,ChevronLeft,ChevronRight,Clapperboard,Disc3,Ellipsis,Film,Heart,House,Info,ListEnd,ListPlus,MessageCircle,Mic2,Music2,Pencil,Plus,Search,Share2,UserRound,X,Upload,LockKeyhole} from 'lucide-react'
 import {type Album,type Catalog,type Track,imageFor,numTracks,clock,albumOrder,roleName} from '@/lib/music'
 import {usePlayer,PlayerBar,Listening} from './player'
@@ -150,6 +151,27 @@ export default function Library({initial}:{initial:Catalog}){
   window.addEventListener('stm-words',words)
   return ()=>{window.removeEventListener('hashchange',visit);window.removeEventListener('pageshow',restore);window.removeEventListener('stm-words',words)}
  },[])
+ useEffect(()=>{
+  if(matchMedia('(pointer: coarse)').matches||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  let current:HTMLElement|null=null
+  const clear=(el:HTMLElement|null)=>{if(!el)return;el.style.removeProperty('--rx');el.style.removeProperty('--ry')}
+  const move=(e:PointerEvent)=>{
+   const el=(e.target as HTMLElement|null)?.closest('.tile, .sleeve, .bondCore, .bondLinks button, .feature, .searchBox, .bar') as HTMLElement|null
+   if(current&&current!==el)clear(current)
+   current=el
+   if(!el)return
+   const box=el.getBoundingClientRect()
+   const x=(e.clientX-box.left)/Math.max(1,box.width),y=(e.clientY-box.top)/Math.max(1,box.height)
+   el.style.setProperty('--sx',(x*100).toFixed(1)+'%')
+   el.style.setProperty('--sy',(y*100).toFixed(1)+'%')
+   if(el.matches('.tile, .sleeve, .bondCore, .bondLinks button')){
+    el.style.setProperty('--rx',((.5-y)*12).toFixed(2)+'deg')
+    el.style.setProperty('--ry',((x-.5)*14).toFixed(2)+'deg')
+   }
+  }
+  addEventListener('pointermove',move,{passive:true})
+  return ()=>{removeEventListener('pointermove',move);clear(current)}
+ },[])
  const keys=useRef<(e:KeyboardEvent)=>void>(()=>{})
  keys.current=(e:KeyboardEvent)=>{
   if(player.blind||e.ctrlKey||e.altKey||e.metaKey)return
@@ -274,7 +296,7 @@ export default function Library({initial}:{initial:Catalog}){
  const props={w,data,p:player,go,open,notify,page,rows:trackRows}
  const numAlbums=(x:number)=>x+' '+(x%100>=11&&x%100<=14?'альбомов':x%10===1?'альбом':x%10>=2&&x%10<=4?'альбома':'альбомов')
  return <div className={'workspace'+(current&&!player.blind?' hasPlayer':'')}>
-  {w.prefs.motion!==false&&<Atmosphere art={album?.cover||(!player.blind&&current?imageFor(current,lookup(current)):undefined)}/>}
+  {w.prefs.motion!==false&&<><Suspense fallback={null}><Stage audio={player.audio} playing={player.playing&&!player.blind} cover={album?.cover||(!player.blind&&current?imageFor(current,lookup(current)):undefined)}/></Suspense><Atmosphere art={album?.cover||(!player.blind&&current?imageFor(current,lookup(current)):undefined)}/></>}
 
   <aside className="rail">
    {brand}
