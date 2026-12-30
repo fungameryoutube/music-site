@@ -90,6 +90,7 @@ export default function Library({initial}:{initial:Catalog}){
  const heard=new Set(w.feed.filter(r=>r.kind==='play').map(r=>r.ref))
  const progress=album&&context.length?context.filter(t=>heard.has(t.id)).length/context.length:0
  const latest=w.prefs.fresh===false?undefined:tracks[0]
+ const linked=latest?tracks.filter(t=>t.id!==latest.id&&((!!latest.album&&t.album===latest.album)||(!!latest.genre&&t.genre===latest.genre)||(!!latest.mood&&t.mood===latest.mood)||t.artist.split(',').some(a=>latest.artist.split(',').map(x=>x.trim()).includes(a.trim())))).slice(0,7):[]
  const suggested=recs(tracks,player.recent,likes).filter(t=>t!==latest)
  const recommended=suggested.slice(0,Math.min(5,Math.max(0,tracks.length-2)))
  const otherTracks=tracks.slice(latest?1:0).filter(t=>w.prefs.forYou===false||!recommended.includes(t))
@@ -316,6 +317,20 @@ export default function Library({initial}:{initial:Catalog}){
        <span className="disc"><img alt="" src={imageFor(latest,lookup(latest))} onError={keepArt}/></span>
        <img alt="" className="sleeveArt" src={imageFor(latest,lookup(latest))} fetchPriority="high" onError={keepArt}/>
       </button>
+     </section>}
+     {latest&&linked.length>0&&<section className="bondSection" aria-label="Связи нового трека">
+      {head('Связи нового трека')}
+      <div className="bondMap">
+       <button className="bondCore" onClick={()=>open({kind:'full',id:latest.id})}>
+        <img alt="" src={imageFor(latest,lookup(latest))} onError={keepArt}/>
+        <span><small>{[latest.genre,latest.mood].filter(Boolean).join(' · ')||'Новый трек'}</small><strong>{latest.title}</strong></span>
+       </button>
+       <div className="bondLinks">{linked.map(t=><button key={t.id} onClick={()=>player.start(t,linked,0)}>
+        <img alt="" src={imageFor(t,lookup(t))} onError={keepArt}/>
+        <span><strong>{t.title}</strong><small>{t.album&&t.album===latest.album?'Тот же альбом':t.genre&&t.genre===latest.genre?t.genre:t.mood&&t.mood===latest.mood?t.mood:t.artist}</small></span>
+       </button>)}</div>
+       <button className="link all" onClick={()=>go(routeTo('similar',latest.id))}>Все похожие<ChevronRight size={17}/></button>
+      </div>
      </section>}
      {signedIn&&<HomeMix {...props} data={{...data,tracks}}/>}
      {otherTracks.length>0&&w.prefs.songs!==false&&<section>{head('Треки','tracks')}{trackRows(otherTracks.slice(0,6),tracks)}</section>}

@@ -1,0 +1,68 @@
+/* Scene depth, motion and track links. Colors stay the existing ice and blue. */
+.entrance:before{content:'';position:absolute;inset:-20% auto -20% 38%;width:28%;background:linear-gradient(105deg,transparent,#8eb6ff14,transparent);transform:translateX(-40%);animation:gateSweep 9s ease-in-out infinite;pointer-events:none;z-index:0}
+.gateArt img{animation:arrival .74s ease-out both,tapeFloat 12s ease-in-out .9s infinite;filter:drop-shadow(0 18px 40px #06102a)}
+.gateArt:before{animation:gateGlow 10s ease-in-out infinite alternate}
+.signForm .primary{box-shadow:0 10px 34px #1d4dff45,inset 0 1px #d6e4ff55}
+@keyframes tapeFloat{50%{transform:translateY(-14px) rotate(-1.4deg)}}
+@keyframes gateSweep{50%{transform:translateX(70%)}}
+@keyframes gateGlow{to{opacity:.72;transform:scale(1.06)}}
+.feature{box-shadow:0 24px 60px #02061280,inset 0 1px #d5e6ff22}
+.feature:after{animation:heroGlow 8s ease-in-out infinite alternate}
+.sleeve{transform:perspective(900px) rotateY(-14deg) rotate(-5deg);transform-style:preserve-3d}
+.sleeve:hover{transform:perspective(900px) rotateY(-4deg) rotate(-2deg) scale(1.03)}
+.sleeveArt{box-shadow:0 0 0 1px #fff4,12px 16px 36px #010410a6}
+.disc{box-shadow:0 0 28px #4d7dff55,inset 0 0 0 1px #d7e6ff33}
+.sleeve.spinning .disc{box-shadow:0 0 36px #55c8ff66}
+@keyframes heroGlow{to{opacity:.72;transform:translate3d(-2%,2%,0)}}
+.mixItem,.tile,.bondLinks button{transform-style:preserve-3d}
+.tile{transition:transform .22s ease}
+.tile:hover{transform:translateY(-6px) perspective(700px) rotateX(4deg)}
+.tileImg{box-shadow:0 10px 24px #02061266}
+.tileImg:before{content:'';position:absolute;inset:0;background:linear-gradient(125deg,#ffffff2e,transparent 38%,transparent 62%,#8eb6ff1a);opacity:0;transition:opacity .25s ease;z-index:1;pointer-events:none}
+.tile:hover .tileImg:before{opacity:1}
+.workspace .atmos img{opacity:.24}
+.workspace .atmos svg{opacity:.18;animation:drift 20s infinite alternate ease-in-out}
+.bondMap{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px 18px;align-items:center;padding:14px;border-radius:24px;border:1px solid #87c6ff32;background:radial-gradient(ellipse at 12% 20%,#1d4ea888,#0a1428 58%);box-shadow:inset 0 1px #d5e8ff18}
+.bondCore,.bondLinks button{display:flex;align-items:center;gap:8px;text-align:left;min-width:0;border:1px solid #9ec4ff30;background:#10203dcc;border-radius:16px;padding:8px}
+.bondCore{flex-direction:column;align-items:stretch;padding:8px;box-shadow:0 0 32px #3d78ff40}
+.bondCore img,.bondLinks img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#0b1224}
+.bondLinks{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 6px;scroll-snap-type:x mandatory}
+.bondLinks button{flex:0 0 118px;flex-direction:column;align-items:stretch;scroll-snap-align:start;position:relative}
+.bondLinks button:before{content:'';position:absolute;left:-12px;top:42%;width:12px;border-top:1px solid #55c8ff88}
+.bondCore strong,.bondLinks strong,.bondCore small,.bondLinks small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bondCore small,.bondLinks small{color:#9eb6dc;margin-top:3px;font-size:.8rem}
+.bondMap>.all{grid-column:2;justify-self:start}
+.bar{background:linear-gradient(180deg,#12182ce8,#090d18f2);backdrop-filter:blur(18px);border-top:1px solid #b7d0ff33}
+.bar.playing{box-shadow:0 -16px 40px #12306a55}
+.bar.playing .barSong img{box-shadow:0 0 0 2px #9ec8ffaa,0 0 22px #4d8cff88}
+.bar input[type=range]{filter:drop-shadow(0 0 6px #55c8ff55)}
+.worldSplash:before{animation:planetTurn 28s linear infinite}
+.galaxy>svg:first-child{animation:orbitTurn 80s linear infinite;transform-origin:50% 50%}
+.galaxy .sun{animation:pulseW 4.6s ease-in-out infinite}
+.dnaMap>b{animation:pulseW 5s ease-in-out infinite}
+.dnaMap .connections button{box-shadow:0 0 0 1px #55c8ff22}
+@keyframes planetTurn{from{transform:translate(-50%,-50%)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes orbitTurn{to{transform:rotate(360deg)}}
+.worldSplash:after{animation:orbitTilt 12s ease-in-out infinite alternate}
+@keyframes orbitTilt{from{transform:translate(-50%,-50%) rotate(-24deg)}to{transform:translate(-50%,-50%) rotate(-12deg)}}
+.atmos i{inset:auto;right:auto;bottom:auto;width:1px;height:28px}
+@media(max-width:760px){
+ .bondMap{grid-template-columns:1fr}
+ .bondMap>.all{grid-column:1}
+ .bondCore{flex-direction:row}
+ .bondCore img{width:64px}
+ .bondLinks{display:grid;grid-template-columns:1fr 1fr;overflow:visible}
+ .bondLinks button{flex:none}
+ .bondLinks button:before{display:none}
+ .sleeve,.sleeve:hover{transform:rotate(-4deg)}
+ .tile:hover{transform:none}
+ .bar .barSong .info{min-width:0}
+ .bar .barSong .info strong,.bar .barSong .info small{max-width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ .entrance:before,.gateArt img,.gateArt:before,.feature:after,.worldSplash:before,.worldSplash:after,.galaxy>svg:first-child,.galaxy .sun,.dnaMap>b{animation:none}
+ .sleeve,.sleeve:hover,.tile:hover{transform:none}
+}
+[data-motion=off] .entrance:before,[data-motion=off] .gateArt img,[data-motion=off] .gateArt:before,[data-motion=off] .feature:after,[data-motion=off] .worldSplash:before,[data-motion=off] .worldSplash:after,[data-motion=off] .galaxy>svg:first-child,[data-motion=off] .galaxy .sun,[data-motion=off] .dnaMap>b{animation:none}
+[data-motion=off] .sleeve,[data-motion=off] .sleeve:hover,[data-motion=off] .tile:hover{transform:none}
+[data-motion=off] .atmos canvas,[data-motion=off] .atmos i{display:none}

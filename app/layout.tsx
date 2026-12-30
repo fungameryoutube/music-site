@@ -4,6 +4,7 @@ import "./studio.css";
 import "./world.css";
 import "./winter.css";
 import "./library.css";
+import "./scene.css";
 
 export const metadata: Metadata = {
   title: "superstimer — музыка",
