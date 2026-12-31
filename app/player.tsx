@@ -4,7 +4,8 @@ import {useTone,MixPanel} from './sound'
 import {LyricFilm} from './lyric-film'
 import {Visualizer,styles} from './visuals'
 import {worldPost} from './ui'
-import React,{useEffect,useState,useRef,useMemo} from 'react'
+import React,{lazy,Suspense,useEffect,useState,useRef,useMemo} from 'react'
+const SpatialViz=lazy(()=>import('./stage').then(m=>({default:m.SpatialViz})))
 import {ChevronDown,ChevronUp,X,Music2,Film,Clapperboard,MessageCircle,Volume1,Volume2,VolumeX,Shuffle,SkipBack,SkipForward,Repeat,Repeat1,ListMusic,Mic2,Maximize2,Trash2,Send,Check,LoaderCircle,AudioLines} from 'lucide-react'
 import {bgFor,clock,imageFor,vocalCues,leadIn,cueIndex,numTracks,type Catalog,type Track,type CommentRow} from '@/lib/music'
 import {Icon,Like,Modal,State,Avatar,read,msg,keepArt,type Open,type Layer,type Change,type Notify} from './ui'
@@ -423,7 +424,7 @@ export function Listening({layer,p,open,data,change,favorite,context}:Props&{lay
   <div className="backdrop" style={{backgroundImage:'url("'+bgFor(t,album)+'")'}}/>
   <div className="tabStrip">{tabs.map(([key,label,Icon])=><button key={key} aria-label={label} title={label} aria-pressed={key===tab} onClick={()=>{setTab(key);show(false)}}><Icon size={18}/><span>{label}</span></button>)}</div>
   <div className="stageGrid">
-  {(isFull||tab==='lyrics'||tab==='comments')&&<Visualizer audio={p.audio} live={isFull&&live&&p.playing} index={isFull?style:0} cover={cover}/>}
+  {isFull&&style===7?<Suspense fallback={<div className="screenArt"><img src={cover} className="bigArt" alt="Обложка трека"/></div>}><SpatialViz audio={p.audio} live={live&&p.playing} cover={cover}/></Suspense>:(isFull||tab==='lyrics'||tab==='comments')&&<Visualizer audio={p.audio} live={isFull&&live&&p.playing} index={isFull?style:0} cover={cover}/>}
   {tab==='film'&&<LyricFilm key={t.id} song={t} p={p} cover={cover} background={bgFor(t,album)} play={play}/>}
   <div className="playSide">
   {layer.at!==undefined&&!follow&&<p>Фрагмент с {clock(layer.at)} · до 15 секунд</p>}

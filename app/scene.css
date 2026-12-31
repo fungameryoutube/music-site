@@ -8,8 +8,8 @@
 @keyframes gateGlow{to{opacity:.72;transform:scale(1.06)}}
 .feature{box-shadow:0 24px 60px #02061280,inset 0 1px #d5e6ff22}
 .feature:after{animation:heroGlow 8s ease-in-out infinite alternate}
-.sleeve{transform:perspective(900px) rotateY(-14deg) rotate(-5deg);transform-style:preserve-3d}
-.sleeve:hover{transform:perspective(900px) rotateY(-4deg) rotate(-2deg) scale(1.03)}
+.sleeve{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(calc(var(--ry,0deg) - 12deg)) rotate(-4deg);transform-style:preserve-3d}
+.sleeve:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(calc(var(--ry,0deg) - 4deg)) rotate(-2deg) scale(1.03)}
 .sleeveArt{box-shadow:0 0 0 1px #fff4,12px 16px 36px #010410a6}
 .disc{box-shadow:0 0 28px #4d7dff55,inset 0 0 0 1px #d7e6ff33}
 .sleeve.spinning .disc{box-shadow:0 0 36px #55c8ff66}

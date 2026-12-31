@@ -1,6 +1,6 @@
 'use client'
 import React,{useEffect,useRef,useState} from 'react'
-export const styles=['Обложка','Винил','Кольца','Жидкий эквалайзер','Тоннель','Частицы','Горизонт']
+export const styles=['Обложка','Винил','Кольца','Жидкий эквалайзер','Тоннель','Частицы','Горизонт','Объём']
 function still(){
  return document.documentElement.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches
 }
