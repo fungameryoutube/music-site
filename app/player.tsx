@@ -7,7 +7,7 @@ import {worldPost} from './ui'
 import React,{lazy,Suspense,useEffect,useState,useRef,useMemo} from 'react'
 const SpatialViz=lazy(()=>import('./stage').then(m=>({default:m.SpatialViz})))
 import {ChevronDown,ChevronUp,X,Music2,Film,Clapperboard,MessageCircle,Volume1,Volume2,VolumeX,Shuffle,SkipBack,SkipForward,Repeat,Repeat1,ListMusic,Mic2,Maximize2,Trash2,Send,Check,LoaderCircle,AudioLines} from 'lucide-react'
-import {bgFor,clock,imageFor,vocalCues,leadIn,cueIndex,numTracks,type Catalog,type Track,type CommentRow} from '@/lib/music'
+import {bgFor,clock,imageFor,vocalCues,leadIn,cueIndex,numTracks,hasClip,type Catalog,type Track,type CommentRow} from '@/lib/music'
 import {Icon,Like,Modal,State,Avatar,read,msg,keepArt,type Open,type Layer,type Change,type Notify} from './ui'
 
 export function usePlayer(data:Catalog,notify:Notify){
@@ -459,7 +459,7 @@ export function Listening({layer,p,open,data,change,favorite,context}:Props&{lay
    {isFull&&!focus&&<div className="playerTools"><button onClick={()=>more('dna')}>О треке</button><button onClick={()=>more('similar')}>Похожие</button><button onClick={()=>more('reactions')}>Реакции</button></div>}
   </>}
   {isFull&&!focus&&<div className="listenActions flex">
-   {t.video&&<button className="secondary compact videoFromPlayer" onClick={()=>{p.pause();open({kind:'clip',id:t.id})}}><Film size={17}/>Клип</button>}
+   {hasClip(t)&&<button className="secondary compact videoFromPlayer" onClick={()=>{p.pause();open({kind:'clip',id:t.id})}}><Film size={17}/>Клип</button>}
    {edit&&<button className="secondary compact videoFromPlayer" onClick={()=>{p.pause();open({kind:'video',id:t.id})}}><Clapperboard size={17}/>Экспорт видео</button>}
   </div>}
   </div></div>

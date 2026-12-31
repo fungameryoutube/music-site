@@ -6,10 +6,12 @@ import {Liquid} from './liquid'
 import {Atmosphere} from './visuals'
 const Stage=lazy(()=>import('./stage').then(m=>({default:m.Stage})))
 import {Bell,ListMusic,Orbit,History,AudioLines,ChevronDown,ChevronLeft,ChevronRight,Clapperboard,Disc3,Ellipsis,Film,Heart,House,Info,ListEnd,ListPlus,MessageCircle,Mic2,Music2,Pencil,Plus,Search,Share2,UserRound,X,Upload,LockKeyhole} from 'lucide-react'
-import {type Album,type Catalog,type Track,imageFor,numTracks,clock,albumOrder,roleName} from '@/lib/music'
+import {type Album,type Catalog,type Track,imageFor,numTracks,clock,albumOrder,roleName,hasClip} from '@/lib/music'
 import {forgetLyrics,paintLyrics,rememberLyrics,rememberSavedLyrics} from '@/lib/lyrics-cache'
-import {usePlayer,PlayerBar,Listening} from './player'
-import {Tools} from './editor'
+import {usePlayer} from './player'
+import {LibraryPlayerBar,LibraryListening} from './library-player'
+import {LibraryStudio} from './library-studio'
+import {normalize,useLyricHits,SearchBox} from './library-search'
 import {Icon,Like,State,Avatar,Modal,read,post,worldPost,msg,keepArt,type Change,type Layer} from './ui'
 
 const navigation=[
@@ -21,7 +23,6 @@ const guestKey='superstimer-likes-v1'
 function guestLikes():string[]{
  try{const parsed=JSON.parse(localStorage.getItem(guestKey)||'[]');return Array.isArray(parsed)?parsed:[]}catch{return []}
 }
-function normalize(s:string){return s.toLowerCase().replaceAll('ё','е').trim()}
 function route(){return window.location.hash.slice(1)||'home'}
 function Playing(){return <span className="bars"><i/><i/><i/><i/></span>}
 function recs(tracks:Track[],recent:string[],likes:string[]){
@@ -48,7 +49,6 @@ export default function Library({initial}:{initial:Catalog}){
  const prevPage=useRef('albums')
  const pending=useRef(new Set<string>())
  const lyricCache=useRef<Record<string,string>>({})
- const [lyricHits,setLyricHits]=useState<string[]>([])
  const allTracks=useRef(data.tracks)
  allTracks.current=data.tracks
  const remember=(rows:{id:string,lyrics:string}[])=>{
@@ -79,6 +79,7 @@ export default function Library({initial}:{initial:Catalog}){
  const isHome=page==='home'
  const current=player.current
  const filter=normalize(q)
+ const lyricHits=useLyricHits(searching,filter,q)
  const artists=searching&&filter?Array.from(new Set(tracks.flatMap(t=>t.artist.split(',').map(n=>n.trim())).filter(Boolean))).map(name=>{
   const person=w.people.find(u=>normalize(u.name)===normalize(name)||normalize(u.login)===normalize(name))
   return {name,person}
@@ -172,14 +173,6 @@ export default function Library({initial}:{initial:Catalog}){
   void read<{id:string,lyrics:string}>('/api/music?song='+encodeURIComponent(opened)).then(row=>{if(!stop)remember([row])}).catch(()=>{})
   return ()=>{stop=true}
  },[layer?.kind,layer?.id,current?.id,page])
- useEffect(()=>{
-  if(!searching||!filter){setLyricHits([]);return}
-  let stop=false
-  const timer=setTimeout(()=>{
-   void read<{matches:string[]}>('/api/music?q='+encodeURIComponent(q)).then(row=>{if(!stop)setLyricHits(Array.isArray(row.matches)?row.matches:[])}).catch(()=>{if(!stop)setLyricHits([])})
-  },80)
-  return ()=>{stop=true;clearTimeout(timer)}
- },[searching,filter,q])
  const keys=useRef<(e:KeyboardEvent)=>void>(()=>{})
  keys.current=(e:KeyboardEvent)=>{
   if(player.blind||e.ctrlKey||e.altKey||e.metaKey)return
@@ -279,7 +272,7 @@ export default function Library({initial}:{initial:Catalog}){
     {!album&&a&&<button className="trackAlbum" onClick={()=>go('album/'+a.id)}>{a.title}</button>}
     {t.genre&&<button className="trackGenre" onClick={()=>{go('tracks');setGenre(t.genre)}}>{t.genre}</button>}
     <div className="trackExtras flex">
-     {t.video&&<Icon className="rowClip" title={'Клип · '+t.title} onClick={()=>open({kind:'clip',id:t.id})}><Film size={19}/></Icon>}
+     {hasClip(t)&&<Icon className="rowClip" title={'Клип · '+t.title} onClick={()=>open({kind:'clip',id:t.id})}><Film size={19}/></Icon>}
      {(t.hasLyrics||t.lyrics)&&<Icon title={'Текст · '+t.title} className="rowLyrics" onClick={()=>open({kind:'lyrics',id:t.id})}><Mic2 size={18}/></Icon>}
      <Icon className="rowComments" title={'Комментарии · '+t.title} onClick={()=>open({kind:'comments',id:t.id})}><MessageCircle size={18}/>{t.count>0&&<small>{t.count}</small>}</Icon>
      <Like active={likes.includes(t.id)} click={()=>favorite(t.id)}/>
@@ -295,10 +288,7 @@ export default function Library({initial}:{initial:Catalog}){
  function playAll(list:Track[]){
   return list.length?<button className="primary compact" onClick={()=>player.start(list[0],list,0)}><State playing={false} size={15}/>Слушать все</button>:null
  }
- const searchBox=<div className={'searchBox'+(focus?' focus':'')}>
-  <Search size={20}/><input ref={search} value={q} placeholder="Трек, альбом, исполнитель" aria-label="Поиск музыки" autoComplete="off" onFocus={()=>setFocus(true)} onBlur={()=>setFocus(false)} onChange={e=>find(e.target.value)}/>
-  {q?<Icon title="Очистить поиск" onClick={()=>{find('');search.current?.focus()}}><X size={17}/></Icon>:<kbd>/</kbd>}
- </div>
+ const searchBox=<SearchBox search={search} q={q} focus={focus} setFocus={setFocus} find={find}/>
  const brand=<button className="brand" onClick={()=>go('home')} aria-label="superstimer · Главная"><img src="/favicon.svg" alt=""/>superstimer</button>
  const selected=album?'albums':page
  const empty=(text:string,subtitle='')=><div className="empty">
@@ -447,7 +437,7 @@ export default function Library({initial}:{initial:Catalog}){
     </>}
    </main>
   </div>
-  <PlayerBar data={data} p={player} open={open} favorite={favorite}/>
+  <LibraryPlayerBar data={data} player={player} open={open} favorite={favorite}/>
   {target&&<Modal title={target.title} close={()=>open(null)}>
    <div className="menu stack">
     <button onClick={()=>share(target)}><Share2/>Поделиться альбомом</button>
@@ -466,7 +456,7 @@ export default function Library({initial}:{initial:Catalog}){
     {lookup(options)&&<button onClick={()=>go('album/'+options.album)}><Disc3/>К альбому</button>}
     <button onClick={()=>open({kind:'lyrics',id:options.id})}><Mic2/>Текст</button>
     <button onClick={()=>open({kind:'comments',id:options.id})}><MessageCircle/>Комментарии{options.count?' · '+options.count:''}</button>
-    {options.video&&<button onClick={()=>open({kind:'clip',id:options.id})}><Film/>Смотреть клип</button>}
+    {hasClip(options)&&<button onClick={()=>open({kind:'clip',id:options.id})}><Film/>Смотреть клип</button>}
     <button onClick={()=>share(options)}><Share2/>Поделиться треком</button>
     <button onClick={()=>open({kind:'film',id:options.id})}><Clapperboard/>Видео с текстом</button>
     {(admin||options.mine)&&<>
@@ -475,9 +465,8 @@ export default function Library({initial}:{initial:Catalog}){
    </div>
   </Modal>}
   {layer?.kind==='invitation'&&<InvitationGate key={layer.id} name={layer.id||''} username={data.username} close={()=>{history.replaceState(null,'','/#'+page);open(null)}}/>}
-  {layer&&layer.kind!=='invitation'&&(['queue','comments','lyrics','film','full'].includes(layer.kind)?
-   <Listening key={layer.kind+layer.id} layer={layer} data={data} p={player} open={open} change={change} favorite={favorite} context={context}/>:
-   <Tools key={layer.kind+layer.id} data={data} layer={layer} change={change} open={open} notify={notify} pause={player.pause}/>)}
+  <LibraryListening layer={layer} data={data} player={player} open={open} change={change} favorite={favorite} context={context}/>
+  <LibraryStudio data={data} layer={layer} change={change} open={open} notify={notify} pause={player.pause}/>
   {!!notice&&<div className="toast" role="status">{notice}</div>}
  </div>
 }

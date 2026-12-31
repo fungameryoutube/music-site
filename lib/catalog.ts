@@ -11,18 +11,44 @@ const asText=(v:unknown,n=100,required=false)=>{
  return a
 }
 const fold=(s:string)=>s.toLowerCase().replaceAll('ё','е')
+let lyricEpoch=0
+let lyricIndex:{stamp:string,albums:{id:string,owner:unknown}[],rows:{id:string,album:string,audio:unknown,extra:string,folded:string}[]}|null=null
+export function touchLyricIndex(){lyricEpoch++;lyricIndex=null}
+async function lyricStamp(db:D1Database){
+ const [tracks,grants]=await db.batch<Record<string,unknown>>([
+  db.prepare("SELECT count(*) AS n, coalesce(sum(length(lyrics)),0) AS bytes, coalesce(sum(length(extra)),0) AS extra, coalesce(max(created),0) AS created FROM tracks"),
+  db.prepare("SELECT count(*) AS n FROM activity WHERE kind='grant'")
+ ])
+ const track=tracks.results[0]||{}, grant=grants.results[0]||{}
+ return [lyricEpoch,track.n,track.bytes,track.extra,track.created,grant.n].join(':')
+}
+async function loadLyricIndex(db:D1Database){
+ await initialize(db)
+ const stamp=await lyricStamp(db)
+ if(lyricIndex?.stamp===stamp)return lyricIndex
+ const [albums,tracks]=await db.batch<Record<string,unknown>>([
+  db.prepare('SELECT id,owner FROM albums'),
+  db.prepare('SELECT id,album,audio,extra,lyrics FROM tracks')
+ ])
+ lyricIndex={
+  stamp,
+  albums:albums.results.map(a=>({id:String(a.id),owner:a.owner})),
+  rows:tracks.results.map(t=>({id:String(t.id),album:String(t.album),audio:t.audio,extra:String(t.extra||'{}'),folded:fold(String(t.lyrics||''))}))
+ }
+ return lyricIndex
+}
 async function readable(db:D1Database,viewer:Viewer,withLyrics=false){
  await initialize(db)
  const [albums,tracks]=await db.batch<Record<string,unknown>>([
   db.prepare('SELECT * FROM albums ORDER BY created DESC'),
   db.prepare(withLyrics
    ?'SELECT t.*, (SELECT count(*) FROM comments c WHERE c.track=t.id) AS count FROM tracks t ORDER BY t.created DESC'
-   :'SELECT t.id,t.album,t.title,t.artist,t.duration,t.audio,t.cover,t.background,t.created,t.demo,t.genre,t.video,t.position,t.extra, CASE WHEN t.lyrics<>\'\' THEN 1 ELSE 0 END AS hasLyrics, (SELECT count(*) FROM comments c WHERE c.track=t.id) AS count FROM tracks t ORDER BY t.created DESC')
+   :'SELECT t.id,t.album,t.title,t.artist,t.duration,t.audio,t.cover,t.background,t.created,t.demo,t.genre,t.position,t.extra, CASE WHEN t.lyrics<>\'\' THEN 1 ELSE 0 END AS hasLyrics, CASE WHEN t.video<>\'\' THEN 1 ELSE 0 END AS hasVideo, (SELECT count(*) FROM comments c WHERE c.track=t.id) AS count FROM tracks t ORDER BY t.created DESC')
  ])
  const own=new Set(albums.results.filter(a=>!!viewer.uid&&(a.owner?a.owner===viewer.uid:viewer.admin)).map(a=>a.id))
  const canRead=await policy(db,viewer)
  const shown=new Set<string>()
- const available=tracks.results.flatMap(({extra,lyrics,hasLyrics,...t})=>{
+ const available=tracks.results.flatMap(({extra,lyrics,hasLyrics,hasVideo,video,...t})=>{
   const meta=JSON.parse(String(extra)) as import('./access').Meta
   const mine=own.has(t.album)
   const owner=albums.results.find(a=>a.id===t.album)?.owner
@@ -31,6 +57,7 @@ async function readable(db:D1Database,viewer:Viewer,withLyrics=false){
   const {hash,salt,revision,people,...fields}=meta
   return [{...t,...fields,people:viewer.admin||mine?people:undefined,locked:!isOpen(meta),mine,
    lyrics:withLyrics?String(lyrics||''):'',hasLyrics:withLyrics?!!String(lyrics||''):!!Number(hasLyrics),
+   video:'',hasVideo:withLyrics?!!String(video||''):!!Number(hasVideo),
    audio:t.demo?String(t.audio).replace(/^\/sound\/([0-4])\.mp3$/,'/api/demo?id=$1'):t.audio}]
  })
  return {albums:albums.results,own,shown,available}
@@ -60,11 +87,24 @@ export async function readAlbumLyrics(db:D1Database,viewer:Viewer,albumId:string
  const {available}=await readable(db,viewer,true)
  return {album:albumId,tracks:available.filter(t=>String((t as unknown as {album:unknown}).album)===albumId).map(t=>({id:String((t as unknown as {id:unknown}).id),lyrics:t.lyrics}))}
 }
+export async function readSongClip(db:D1Database,viewer:Viewer,id:string){
+ await requireSong(db,viewer,id)
+ const row=await db.prepare('SELECT video FROM tracks WHERE id=?').bind(id).first<{video:string}>()
+ check(row,'Трек недоступен',404)
+ return {id,video:row.video||''}
+}
 export async function searchLyrics(db:D1Database,viewer:Viewer,query:string){
  const needle=fold(query.trim()).slice(0,200)
  if(!needle)return {matches:[] as string[]}
- const {available}=await readable(db,viewer,true)
- return {matches:available.filter(t=>fold(t.lyrics).includes(needle)).map(t=>String((t as unknown as {id:unknown}).id))}
+ const index=await loadLyricIndex(db)
+ const own=new Set(index.albums.filter(a=>!!viewer.uid&&(a.owner?a.owner===viewer.uid:viewer.admin)).map(a=>a.id))
+ const canRead=await policy(db,viewer)
+ return {matches:index.rows.filter(t=>{
+  const mine=own.has(t.album)
+  const owner=index.albums.find(a=>a.id===t.album)?.owner
+  if(!canRead(JSON.parse(t.extra),owner)||!t.audio&&!mine&&!viewer.admin)return false
+  return t.folded.includes(needle)
+ }).map(t=>t.id)}
 }
 export async function comments(db:D1Database,viewer:Viewer,track:string,before:number){
  await requireSong(db,viewer,track)
@@ -179,6 +219,7 @@ export async function mutate(req:Request,db:D1Database,bucket:R2Bucket,viewer:Vi
    }
    if(!prev||prev.album!==album)extra.push(event(db,uid,'added',album,{track:item}))
    await save(db,bucket,query,{cover,background,audio,video},prev||{},uid,extra,prep)
+   touchLyricIndex()
   }
   return json({id:item})
  }
@@ -198,6 +239,7 @@ export async function mutate(req:Request,db:D1Database,bucket:R2Bucket,viewer:Vi
   batch.push(sql('DELETE FROM likes WHERE item NOT IN (SELECT id FROM albums UNION SELECT id FROM tracks)'))
   await db.batch(batch)
   await clean(db,bucket,[...albums,...songs])
+  touchLyricIndex()
   return ok()
  }
  return json({error:'Неизвестная команда'},400)
