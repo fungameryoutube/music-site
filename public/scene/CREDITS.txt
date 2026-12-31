@@ -1,0 +1,32 @@
+Scene assets for the New Year background.
+
+Earth day map
+- Work: Blue Marble: Land Surface, Ocean Color and Sea Ice (2002), NASA Visible Earth image 57730.
+- Credit: NASA Goddard Space Flight Center. Image by Reto Stöckli; ocean-color enhancements by Robert Simmon.
+- Source page: https://visibleearth.nasa.gov/images/57730/the-blue-marble-land-surface-ocean-color-and-sea-ice
+- File used: https://upload.wikimedia.org/wikipedia/commons/c/cd/Land_ocean_ice_2048.jpg
+- Rights: NASA imagery is generally not subject to copyright in the United States. NASA should be credited. This use does not imply NASA endorsement.
+- Policy: https://www.nasa.gov/nasa-brand-center/images-and-media/
+- Change: resized to 1024×512 and saved as earth-day.webp.
+
+Earth cloud map
+- Work: Blue Marble: Clouds (2002), NASA Visible Earth image 57747, file cloud_combined_2048.jpg.
+- Credit: NASA Goddard Space Flight Center. Cloud imagery by Reto Stöckli.
+- Original file: https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57747/cloud_combined_2048.jpg
+- Copy used: Internet Archive of that NASA file, SHA-256 daddaad84d7a33bbbc86cdda3f591099f57cee8607b7bcf3b67eb7e4f7a1c793.
+- Rights: NASA imagery, generally not subject to copyright in the United States. Credit NASA. No NASA endorsement is implied.
+- Change: resized to 1024×512 and saved as earth-clouds.webp. Used as cloud opacity, not as a live weather map.
+
+Earth night map
+- Work: Earth night map by Solar System Scope, based on NASA imagery.
+- Source: https://www.solarsystemscope.com/textures/
+- File used: https://commons.wikimedia.org/wiki/File:Solarsystemscope_texture_2k_earth_nightmap.jpg
+- License: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+- Change: resized to 1024×512 and saved as earth-night.webp.
+
+Christmas tree
+- Work: tree-decorated from Kenney Holiday Kit 2.0.
+- Source: https://kenney.nl/assets/holiday-kit and https://opengameart.org/content/holiday-kit
+- License: Creative Commons Zero 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+- Credit Kenney is optional.
+- Change: the model is shown with extra lights and ornaments drawn in the scene. The kit colormap stays with the model.
