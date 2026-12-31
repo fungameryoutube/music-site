@@ -1,7 +1,7 @@
 'use client'
-import React,{lazy,Suspense,useEffect,useState} from 'react'
+import React,{useEffect,useState} from 'react'
 import {Info,ChevronRight,Settings2,ShieldCheck,Lock,AudioLines,Eye,EyeOff,KeyRound,LoaderCircle,LockKeyhole,LogOut,UserRound,Check} from 'lucide-react'
-const Stage=lazy(()=>import('./stage').then(m=>({default:m.Stage})))
+import {Liquid} from './liquid'
 import {Avatar,Modal,read,msg,type Change,type Open,type Notify} from './ui'
 import {roleName,type Catalog} from '@/lib/music'
 
@@ -91,7 +91,7 @@ export function SignForm({first=false,publicMode=false,password=false}:{first?:b
 export function Gate({first}:{first:boolean}){
 
  return <main className="entrance">
-  <Suspense fallback={null}><Stage/></Suspense>
+  <Liquid/>
   <div className="gateArt" aria-hidden="true"><img src="/art/tape.webp" alt="" fetchPriority="high"/></div>
   <div className="accessPane">
    <div className="brand"><img src="/favicon.svg" alt=""/>superstimer</div>
