@@ -1,5 +1,6 @@
 export type Album = {description?:string,mine:boolean, singles:number, id:string, title:string, artist:string, year:number, cover:string, background:string, demo:number, created:number}
-export type Track = {description?:string,mood?:string,mode?:string,until?:number,people?:string[],challenge?:string,locked?:boolean,mine:boolean, genre:string, video:string, position:number, id:string, album:string, title:string, artist:string, cover:string, background:string, audio:string, duration:number, demo:number, created:number, count:number, lyrics:string, hasLyrics?:boolean}
+export type Track = {description?:string,mood?:string,mode?:string,until?:number,people?:string[],challenge?:string,locked?:boolean,mine:boolean, genre:string, video:string, hasVideo?:boolean, position:number, id:string, album:string, title:string, artist:string, cover:string, background:string, audio:string, duration:number, demo:number, created:number, count:number, lyrics:string, hasLyrics?:boolean}
+export function hasClip(track:{video?:string,hasVideo?:boolean}|null|undefined){return !!(track?.hasVideo||track?.video)}
 export type Profile = { anonymous:number, nickname:string, avatar:string, background:string }
 export type CommentRow = {id:string, nickname:string|null, avatar:string|null, body:string, created:number, mine:number}
 export type Catalog = {

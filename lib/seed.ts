@@ -18,6 +18,7 @@ export async function initialize(db:D1Database){
   batch.push(db.prepare("INSERT OR IGNORE INTO tracks (id,album,title,artist,duration,audio,cover,background,lyrics,created,demo) SELECT ?,?,?,?,?,?,'','',?,?,1"+guard)
    .bind('demo-'+i,'release-'+i,song,artist,len,'/sound/'+i+'.mp3',lines,100-i))
  })
+ batch.push(db.prepare("INSERT INTO settings(name,value) SELECT 'lyricIndexRev','1' WHERE NOT EXISTS (SELECT 1 FROM settings WHERE name='initialized') ON CONFLICT(name) DO UPDATE SET value=CAST(CAST(settings.value AS INTEGER)+1 AS TEXT)"))
  batch.push(db.prepare("INSERT OR IGNORE INTO settings(name,value) VALUES ('initialized','1')"))
  await db.batch(batch)
 }

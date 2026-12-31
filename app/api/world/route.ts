@@ -1,6 +1,7 @@
 import {env} from 'cloudflare:workers'
 import {identity,requireAccess} from '@/lib/accounts'
 import {cleanText,event,fingerprint,isOpen,policy,word} from '@/lib/access'
+import {bumpLyricIndex,touchLyricIndex} from '@/lib/catalog'
 import {endpoint,save,check,guard,json,limit,handleError} from '@/lib/storage'
 export const dynamic='force-dynamic'
 type Row={key:string,kind:string,ref:string,uid:string,payload:string,at:number}
@@ -91,7 +92,8 @@ async function processWorld(req:Request){
    await limit(db,req,'unlock',uid,10,60000)
    const m=JSON.parse(tracks.find(t=>t.id===ref)?.extra||'{}')
    check(m.hash&&m.salt&&m.revision&&m.hash===await word(required(b.code,160).normalize('NFKC').toLowerCase(),m.salt),'Код или ответ не подошёл',403)
-   await event(db,uid,'grant',ref,m.revision,unique('grant'),true).run()
+   await db.batch([event(db,uid,'grant',ref,m.revision,unique('grant'),true),bumpLyricIndex(db)])
+   touchLyricIndex()
    return ok()
   }
   if(op==='play'||op==='view'){

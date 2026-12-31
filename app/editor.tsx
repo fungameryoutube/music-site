@@ -4,7 +4,7 @@ import {VideoPreview} from './video'
 import {AccountOptions,SignForm,Access,ProfileMenu,Privacy} from './account'
 import React,{useEffect,useRef,useState} from 'react'
 import {Clapperboard,Plus,BookOpen,Trash2,Pencil,Music2,LogOut,UserRound,ImagePlus,FileMusic,FileText,Clock3,Download,RotateCcw,LoaderCircle,X,Mic2,ChevronDown,ChevronRight,CloudUpload} from 'lucide-react'
-import {type Catalog,genres,moods,accessNames,albumOrder,imageFor,bgFor,numTracks,clock,stamp,example,lyricIssue,parseLyrics,cueIndex} from '@/lib/music'
+import {type Catalog,genres,moods,accessNames,albumOrder,imageFor,bgFor,numTracks,clock,stamp,example,lyricIssue,parseLyrics,cueIndex,hasClip} from '@/lib/music'
 import {canSaveEditedLyrics,lyricsAlreadyLoaded,lyricsStateAfterLoad} from '@/lib/lyrics-cache'
 import {type Change,type Layer,type Open,type Notify,Modal,Icon,msg,upload,About,inputDate,stampDate,read} from './ui'
 type Props={data:Catalog,change:Change,open:Open,layer:Layer,notify:Notify,pause:()=>void}
@@ -113,6 +113,8 @@ function Editor({data,layer,open,change,notify,pause}:Props){
  const [genre,setGenre]=useState(oldTrack?.genre||'')
  const [position,setPosition]=useState(oldTrack?.position||0)
  const [clip,setClip]=useState(oldTrack?.video||'')
+ const [clipLoad,setClipLoad]=useState(()=>!song||!layer.id||!!oldTrack?.video||!oldTrack?.hasVideo?lyricsStateAfterLoad(true):{ready:false,failed:false})
+ const [clipError,setClipError]=useState('')
  const [vf,setVF]=useState<File|null>(null)
  const clipSrc=useLocal(vf,clip)
  const audioRef=useRef<HTMLAudioElement>(null)
@@ -147,6 +149,26 @@ function Editor({data,layer,open,change,notify,pause}:Props){
   })
   return ()=>{stop=true}
  },[song,layer.id,oldTrack?.hasLyrics,oldTrack?.lyrics])
+ useEffect(()=>{
+  if(!song||!layer.id||oldTrack?.video||!oldTrack?.hasVideo){
+   if(oldTrack?.video)setClip(current=>current||oldTrack.video||'')
+   setClipLoad(lyricsStateAfterLoad(true));setClipError('');return
+  }
+  let stop=false
+  setClipLoad({ready:false,failed:false})
+  setClipError('')
+  void read<{id:string,video:string}>('/api/music?clip='+encodeURIComponent(layer.id)).then(row=>{
+   if(!stop){setClip(row.video||'');setClipLoad(lyricsStateAfterLoad(true));setClipError('')}
+  }).catch(e=>{
+   if(!stop){
+    const message=msg(e)
+    notify(message)
+    setClipError(message)
+    setClipLoad(lyricsStateAfterLoad(false))
+   }
+  })
+  return ()=>{stop=true}
+ },[song,layer.id,oldTrack?.hasVideo,oldTrack?.video])
  const [cf,setCf]=useState<File|null>(null),[bf,setBf]=useState<File|null>(null),[file,setFile]=useState<File|null>(null)
  const src=useLocal(file,oldTrack?.audio||'')
  const [preview,setPreview]=useState(false)
@@ -191,6 +213,7 @@ function Editor({data,layer,open,change,notify,pause}:Props){
   e.preventDefault();if(busy)return
   setError('')
   if(song&&layer.id&&!canSaveEditedLyrics(lyricsLoad)){setError(lyricsLoad.failed?(lyricsError||'Не удалось загрузить текст'):'Дождись загрузки текста');return}
+  if(song&&layer.id&&!canSaveEditedLyrics(clipLoad)){setError(clipLoad.failed?(clipError||'Не удалось загрузить клип'):'Дождись загрузки клипа');return}
   if(song&&file&&!duration){setError('Проверь аудиофайл');return}
   if(song&&mode!=='draft'){
    if(!src||!duration){setError('Выбери аудиофайл и дождись определения длительности');return}
@@ -283,6 +306,7 @@ function Editor({data,layer,open,change,notify,pause}:Props){
      </div>
      <Lyrics value={lyrics} set={setLyrics} source={src} duration={duration} playerRef={audioRef} pause={()=>{pause();clipRef.current?.pause()}} error={setError}/>
      {layer.id&&!canSaveEditedLyrics(lyricsLoad)&&<p className={lyricsLoad.failed?'error':'muted'} role={lyricsLoad.failed?'alert':'status'}>{lyricsLoad.failed?(lyricsError||'Не удалось загрузить текст'):'Загружаем текст…'}</p>}
+     {layer.id&&!canSaveEditedLyrics(clipLoad)&&<p className={clipLoad.failed?'error':'muted'} role={clipLoad.failed?'alert':'status'}>{clipLoad.failed?(clipError||'Не удалось загрузить клип'):'Загружаем клип…'}</p>}
      <button type="button" className="secondary" disabled={!duration||!src} onClick={()=>{
       const issue=lyricIssue(lyrics,duration);setError(issue)
       if(!issue){pause();audioRef.current?.pause();clipRef.current?.pause();setPreview(true)}
@@ -303,7 +327,7 @@ function Editor({data,layer,open,change,notify,pause}:Props){
      <div className="flex"><button type="button" className="secondary" onClick={()=>setConfirm(false)}>Отмена</button><button type="button" className="primary dangerBg" onClick={remove}>Удалить</button></div>
     </div>:<div className="spread formActions">
      {old?<button type="button" className="link danger" onClick={()=>setConfirm(true)}><Trash2 size={17}/> Удалить</button>:profile?<button type="button" className="link" onClick={back}>Отмена</button>:<button type="button" className="link" onClick={back}>Отмена</button>}
-     <button type="submit" className="primary" disabled={!!busy||(song&&!!layer.id&&!canSaveEditedLyrics(lyricsLoad))}>{busy?<><LoaderCircle className="spin" size={18}/>{busy}</>:profile&&!data.profile?'Создать профиль':album&&!old?'Создать альбом':song?mode==='draft'?'Сохранить черновик':mode==='schedule'?'Запланировать':mode==='public'&&(!old||oldTrack?.locked)?'Опубликовать':'Сохранить':'Сохранить'}</button>
+     <button type="submit" className="primary" disabled={!!busy||(song&&!!layer.id&&(!canSaveEditedLyrics(lyricsLoad)||!canSaveEditedLyrics(clipLoad)))}>{busy?<><LoaderCircle className="spin" size={18}/>{busy}</>:profile&&!data.profile?'Создать профиль':album&&!old?'Создать альбом':song?mode==='draft'?'Сохранить черновик':mode==='schedule'?'Запланировать':mode==='public'&&(!old||oldTrack?.locked)?'Опубликовать':'Сохранить':'Сохранить'}</button>
     </div>}
    </fieldset>
   </form>
@@ -364,6 +388,22 @@ function Studio({data,layer,open,change,notify,pause}:Props){
   </div>
  </Modal>
 }
+function ClipPlayer({track,close,pause}:{track?:Catalog['tracks'][number],close:()=>void,pause:()=>void}){
+ const [src,setSrc]=useState(track?.video||'')
+ const [error,setError]=useState('')
+ useEffect(()=>{
+  if(!track||src||!hasClip(track))return
+  let stop=false
+  void read<{id:string,video:string}>('/api/music?clip='+encodeURIComponent(track.id)).then(row=>{
+   if(!stop){setSrc(row.video||'');setError(row.video?'':'Этот клип сейчас недоступен')}
+  }).catch(e=>{if(!stop)setError(msg(e)||'Этот клип сейчас недоступен')})
+  return ()=>{stop=true}
+ },[track?.id,track?.video,track?.hasVideo,src])
+ if(!track||(!hasClip(track)&&!src))return <Modal title="Клип" close={close}><p className="empty small">Этот клип сейчас недоступен</p></Modal>
+ if(error&&!src)return <Modal title={track.title} close={close}><p className="empty small">{error}</p></Modal>
+ if(!src)return <Modal title={track.title} close={close}><p className="muted">Загружаем клип…</p></Modal>
+ return <Modal title={track.title} close={close} wide><video className="clipPlayer" controls autoPlay playsInline src={src} onPlay={pause}/></Modal>
+}
 export function Tools(props:Props){
  const {data,layer,open}=props
  if(layer.kind==='auth')return <Modal title="superstimer" close={()=>open(null)}><SignForm publicMode/></Modal>
@@ -375,8 +415,7 @@ export function Tools(props:Props){
  if(layer.kind==='access'&&data.signedIn)return <Access {...props}/>
  if(layer.kind==='clip'){
   const t=data.tracks.find(track=>track.id===layer.id)
-  if(!t?.video)return <Modal title="Клип" close={()=>open(null)}><p className="empty small">Этот клип сейчас недоступен</p></Modal>
-  return <Modal title={t.title} close={()=>open(null)} wide><video className="clipPlayer" controls autoPlay playsInline src={t.video} onPlay={props.pause}/></Modal>
+  return <ClipPlayer track={t} close={()=>open(null)} pause={props.pause}/>
  }
  if(layer.kind==='video'&&data.studio){
   const t=data.tracks.find(track=>track.id===layer.id)
