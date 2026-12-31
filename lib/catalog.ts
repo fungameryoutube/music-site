@@ -1,4 +1,4 @@
-import {makeMeta,policy,isOpen,event,cleanText,requireSong} from './access'
+import {makeMeta,policy,isOpen,event,cleanText,requireSong,canSeeAlbum} from './access'
 import type {Album,Track,Profile} from './music'
 import {lyricIssue} from './music'
 import {check,clean,guard,json,limit,save, type Viewer} from './storage'
@@ -22,17 +22,19 @@ export async function readCatalog(db:D1Database,{uid,admin,role}:Viewer){
  ])
  const own=new Set(albums.results.filter(a=>!!uid&&(a.owner?a.owner===uid:admin)).map(a=>a.id))
  const canRead=await policy(db,{uid,admin,role})
+ const shown=new Set<string>()
  const available=tracks.results.flatMap(({extra,...t})=>{
   const meta=JSON.parse(String(extra)) as import('./access').Meta
   const mine=own.has(t.album)
   const owner=albums.results.find(a=>a.id===t.album)?.owner
   if(!canRead(meta,owner)||!t.audio&&!mine&&!admin)return []
+  shown.add(String(t.album))
   const {hash,salt,revision,people,...fields}=meta
   return [{...t,...fields,people:admin||mine?people:undefined,locked:!isOpen(meta),mine,
    audio:t.demo?String(t.audio).replace(/^\/sound\/([0-4])\.mp3$/,'/api/demo?id=$1'):t.audio}]
  })
  const studio=admin||role==='artist'
- return {role,studio,words:words.results.map(w=>String(w.name).slice(6)),albums:albums.results.map(({owner,...a})=>({...a,mine:own.has(a.id)})),
+ return {role,studio,words:words.results.map(w=>String(w.name).slice(6)),albums:albums.results.filter(a=>own.has(String(a.id))||shown.has(String(a.id))).map(({owner,...a})=>({...a,mine:own.has(a.id)})),
  tracks:available,likes:likes.results.map(v=>v.item),profile:profile.results[0]||null,artistAvatar:portrait.results[0]?.avatar||'/art/blue.webp',admin,signedIn:!!uid}
 }
 export async function comments(db:D1Database,viewer:Viewer,track:string,before:number){
@@ -78,8 +80,10 @@ export async function mutate(req:Request,db:D1Database,bucket:R2Bucket,viewer:Vi
  }
  if(action==='like'){
   if(body.active===true){
-   if(!await sql('SELECT id FROM albums WHERE id=? AND singles=0',id).first())await requireSong(db,viewer,id)
-   check(await sql('SELECT id FROM albums WHERE id=? AND singles=0 UNION SELECT id FROM tracks WHERE id=?',id,id).first(),'Релиз не найден',404)
+   const album=await sql('SELECT id,owner FROM albums WHERE id=? AND singles=0',id).first<{id:string,owner:string}>()
+   if(album)check(await canSeeAlbum(db,viewer,album),'Релиз не найден',404)
+   else await requireSong(db,viewer,id)
+   check(album||await sql('SELECT id FROM tracks WHERE id=?',id).first(),'Релиз не найден',404)
    await sql('INSERT OR IGNORE INTO likes(uid,item,created) VALUES(?,?,?)',uid,id,now).run()
   } else await sql('DELETE FROM likes WHERE uid=? AND item=?',uid,id).run()
   return ok()

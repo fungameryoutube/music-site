@@ -127,6 +127,13 @@ try{
  for(const pic of pics)await send(pic,artist)
  await mutate(artist,'dropAlbum',{id:twoImages})
  console.log('PASS Album with distinct cover and background')
+ const hiddenPics=[]
+ for(const name of ['cover0','night']){
+  const bytes=await fs.readFile('public/art/'+name+'.webp')
+  hiddenPics.push((await (await upload('image',artist,bytes,'image/webp')).json()).url)
+ }
+ const {id:hidden}=await mutate(artist,'album',{...base,title:'Скрытый',cover:hiddenPics[0],background:hiddenPics[1]})
+ await send(hiddenPics[0],artist)
  const {id:release}=await mutate(artist,'album',base)
  await mutate(artist,'track',{...input,id:t,album:release,position:2})
  assert.equal((await read(artist)).tracks.find(x=>x.id===t).position,2)
@@ -146,6 +153,10 @@ try{
  const listener=await auth('register',listenerCred)
  const listenerData=await read(listener)
  assert.ok(!listenerData.studio&&!listenerData.admin&&!listenerData.words.length)
+ assert.ok(!listenerData.albums.some(a=>a.id===hidden))
+ await send(hiddenPics[0],listener,404)
+ await send(hiddenPics[1],listener,404)
+ await mutate(listener,'like',{id:hidden,active:true},404)
  await upload('audio',listener,mp3,'audio/mpeg',403)
  await upload('video',listener,stub,'video/mp4',403)
  await mutate(listener,'album',base,403)
@@ -162,6 +173,7 @@ try{
  assert.equal((await read(owner)).words.length,0)
 
  const world=async(who,op,body={},status=200)=>(await send('/api/world',who,status,op?JSON.stringify({op,...body}):undefined)).json()
+ await world(listener,'art',{ref:hidden,cover:hiddenPics[0]},404)
  const cover=(await (await upload('image',listener,await fs.readFile('public/art/blue.webp'),'image/webp')).json()).url
  await world(artist,'art',{ref:release,cover},400)
  const design=await world(listener,'art',{ref:release,cover,text:'test design'})
@@ -172,6 +184,9 @@ try{
  const edit=async opts=>mutate(artist,'track',{...input,id:t,album:release,...opts})
  await edit({mode:'code',code:word})
  assert.ok(!(await read(listener)).tracks.some(x=>x.id===t))
+ assert.ok(!(await read(listener)).albums.some(a=>a.id===release))
+ assert.ok((await read(artist)).albums.some(a=>a.id===release))
+ await mutate(listener,'like',{id:release,active:true},404)
  await send(song,listener,404);await send(video,listener,404)
  await send('/api/music?track='+t,listener,404)
  await world(listener,'unlock',{ref:t,code:'bad'},403)
@@ -189,6 +204,7 @@ try{
  await send(song,listener,404)
  await edit({mode:'people',people:'audience'})
  await send(song,listener)
+ assert.ok((await read(listener)).albums.some(a=>a.id===release))
  await edit({mode:'public',description:'READY'})
  assert.ok(!JSON.stringify(await world(listener)).includes('DRAFT-NOTES'))
  console.log('PASS Rotated code and private draft history')

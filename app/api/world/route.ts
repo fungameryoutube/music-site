@@ -4,7 +4,7 @@ import {cleanText,event,fingerprint,isOpen,policy,word} from '@/lib/access'
 import {endpoint,save,check,guard,json,limit,handleError} from '@/lib/storage'
 export const dynamic='force-dynamic'
 type Row={key:string,kind:string,ref:string,uid:string,payload:string,at:number}
-type Item={id:string,owner:string,extra:string,title:string,artist:string,duration:number}
+type Item={id:string,owner:string,extra:string,title:string,artist:string,duration:number,album?:string}
 type Bag=Record<string,any>
 const safe=(v:unknown,n=120)=>cleanText(v,n)
 const normalized=(s:string)=>s.toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\d]/gu,'')
@@ -37,7 +37,7 @@ async function processWorld(req:Request){
   return ok({room,now})
  }
  const [songs,records]=await db.batch<Bag>([
-  sql("SELECT t.id,t.title,t.artist,t.extra,t.duration,a.owner FROM tracks t JOIN albums a ON t.album=a.id WHERE t.audio<>''"),
+  sql("SELECT t.id,t.title,t.artist,t.extra,t.duration,t.album,a.owner FROM tracks t JOIN albums a ON t.album=a.id WHERE t.audio<>''"),
   sql("SELECT id,owner FROM albums WHERE singles=0")
  ])
  const tracks=songs.results as unknown as Item[]
@@ -45,8 +45,10 @@ async function processWorld(req:Request){
  const can=await policy(db,user)
  const visible=tracks.filter(t=>can(JSON.parse(t.extra),t.owner))
  const free=tracks.filter(t=>isOpen(JSON.parse(t.extra)))
- const available=new Set([...albums,...visible].map(x=>x.id))
- const published=new Set([...albums,...free].map(x=>x.id))
+ const openAlbums=albums.filter(a=>admin||!!a.owner&&a.owner===uid||visible.some(t=>t.album===a.id))
+ const shownAlbums=albums.filter(a=>admin||!!a.owner&&a.owner===uid||free.some(t=>t.album===a.id))
+ const available=new Set([...openAlbums,...visible].map(x=>x.id))
+ const published=new Set([...shownAlbums,...free].map(x=>x.id))
  const mine=new Set([...albums,...visible].filter(t=>t.owner?t.owner===uid:admin).map(t=>t.id))
  const song=visible.find(t=>t.id===ref)
  const normal=(r:string)=>free.some(t=>t.id===r)
@@ -109,7 +111,7 @@ async function processWorld(req:Request){
    check(ids.every(r=>normal(r)||!b.shared&&visible.some(t=>t.id===r)),'Один из треков недоступен')
    await add(op,ref,{until,text:required(b.text,1200),shared:!!b.shared,ids})
   }else if(op==='art'){
-   check(albums.some(a=>a.id===ref),'Альбом недоступен',404)
+   check(openAlbums.some(a=>a.id===ref),'Альбом недоступен',404)
    const cover=required(b.cover,100)
    check(cover.startsWith(endpoint),'Нужно загрузить картинку')
    await save(db,env.BUCKET!,event(db,uid,op,ref,{cover,text:safe(b.text,120)},id),{cover},{},uid)
