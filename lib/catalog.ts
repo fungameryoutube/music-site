@@ -11,16 +11,18 @@ const asText=(v:unknown,n=100,required=false)=>{
  return a
 }
 const fold=(s:string)=>s.toLowerCase().replaceAll('ё','е')
-let lyricEpoch=0
+const lyricRev='lyricIndexRev'
 let lyricIndex:{stamp:string,albums:{id:string,owner:unknown}[],rows:{id:string,album:string,audio:unknown,extra:string,folded:string}[]}|null=null
-export function touchLyricIndex(){lyricEpoch++;lyricIndex=null}
+export function bumpLyricIndex(db:D1Database){
+ return db.prepare("INSERT INTO settings(name,value) VALUES(?, '1') ON CONFLICT(name) DO UPDATE SET value=CAST(CAST(settings.value AS INTEGER)+1 AS TEXT)").bind(lyricRev)
+}
+export function touchLyricIndex(){lyricIndex=null}
 async function lyricStamp(db:D1Database){
- const [tracks,grants]=await db.batch<Record<string,unknown>>([
-  db.prepare("SELECT count(*) AS n, coalesce(sum(length(lyrics)),0) AS bytes, coalesce(sum(length(extra)),0) AS extra, coalesce(max(created),0) AS created FROM tracks"),
+ const [rev,grants]=await db.batch<Record<string,unknown>>([
+  db.prepare('SELECT value FROM settings WHERE name=?').bind(lyricRev),
   db.prepare("SELECT count(*) AS n FROM activity WHERE kind='grant'")
  ])
- const track=tracks.results[0]||{}, grant=grants.results[0]||{}
- return [lyricEpoch,track.n,track.bytes,track.extra,track.created,grant.n].join(':')
+ return [rev.results[0]?.value||'0',grants.results[0]?.n||0].join(':')
 }
 async function loadLyricIndex(db:D1Database){
  await initialize(db)
@@ -181,9 +183,10 @@ export async function mutate(req:Request,db:D1Database,bucket:R2Bucket,viewer:Vi
    const query=id?sql('UPDATE albums SET title=?,artist=?,year=?,cover=?,background=? WHERE id=?',title,artist,year,cover,background,id)
     :sql('INSERT INTO albums(id,title,artist,year,cover,background,created,owner) VALUES(?,?,?,?,?,?,?,?)',item,title,artist,year,cover,background,now,uid)
    const description=cleanText(body.description??prev?.description,1200)
-   const extra=[sql('UPDATE albums SET description=? WHERE id=?',description,item)]
+   const extra=[sql('UPDATE albums SET description=? WHERE id=?',description,item),bumpLyricIndex(db)]
    if(prev)extra.push(event(db,uid,'version',item,{title:prev.title,artist:prev.artist,cover:prev.cover,year:prev.year,description:prev.description,changed:cover!==prev.cover}))
    await save(db,bucket,query,{cover,background},prev||{},uid,extra)
+   touchLyricIndex()
   }else{
    const prev=id?await sql('SELECT * FROM tracks WHERE id=?',id).first<Track & {extra:string}>():null
    check(!id||prev,'Трек удалён',404)
@@ -209,7 +212,7 @@ export async function mutate(req:Request,db:D1Database,bucket:R2Bucket,viewer:Vi
    const query=id?sql('UPDATE tracks SET album=?,title=?,artist=?,duration=?,audio=?,cover=?,background=?,lyrics=?,demo=?,genre=?,video=?,position=? WHERE id=?',album,title,artist,duration,audio,cover,background,lyrics,demo,genre,video,position,id)
     :sql('INSERT INTO tracks(id,album,title,artist,duration,audio,cover,background,lyrics,created,genre,video,position) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',item,album,title,artist,duration,audio,cover,background,lyrics,now,genre,video,position)
    const prep=target?[]:[sql("INSERT INTO albums(id,title,artist,year,cover,background,created,owner,singles) VALUES(?,'Синглы',?,?,'','',?,?,1)",album,artist,new Date().getFullYear(),now,repository)]
-   const extra=[sql('UPDATE tracks SET extra=? WHERE id=?',JSON.stringify(meta),item)]
+   const extra=[sql('UPDATE tracks SET extra=? WHERE id=?',JSON.stringify(meta),item),bumpLyricIndex(db)]
    if(!demo)extra.push(sql('UPDATE albums SET demo=0 WHERE id=?',album))
    if(prev){
     const was=JSON.parse(prev.extra)
@@ -237,6 +240,7 @@ export async function mutate(req:Request,db:D1Database,bucket:R2Bucket,viewer:Vi
    [single?sql('DELETE FROM tracks WHERE id=?',id):sql('DELETE FROM albums WHERE id=?',id)]
   if(single&&songs.length&&isOpen(JSON.parse((songs[0] as unknown as {extra:string}).extra)))batch.push(event(db,uid,'removed',songs[0].album,{title:songs[0].title}))
   batch.push(sql('DELETE FROM likes WHERE item NOT IN (SELECT id FROM albums UNION SELECT id FROM tracks)'))
+  batch.push(bumpLyricIndex(db))
   await db.batch(batch)
   await clean(db,bucket,[...albums,...songs])
   touchLyricIndex()
