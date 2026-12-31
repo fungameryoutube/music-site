@@ -5,7 +5,7 @@ import {AccountOptions,SignForm,Access,ProfileMenu,Privacy} from './account'
 import React,{useEffect,useRef,useState} from 'react'
 import {Clapperboard,Plus,BookOpen,Trash2,Pencil,Music2,LogOut,UserRound,ImagePlus,FileMusic,FileText,Clock3,Download,RotateCcw,LoaderCircle,X,Mic2,ChevronDown,ChevronRight,CloudUpload} from 'lucide-react'
 import {type Catalog,genres,moods,accessNames,albumOrder,imageFor,bgFor,numTracks,clock,stamp,example,lyricIssue,parseLyrics,cueIndex} from '@/lib/music'
-import {type Change,type Layer,type Open,type Notify,Modal,Icon,msg,upload,About,inputDate,stampDate} from './ui'
+import {type Change,type Layer,type Open,type Notify,Modal,Icon,msg,upload,About,inputDate,stampDate,read} from './ui'
 type Props={data:Catalog,change:Change,open:Open,layer:Layer,notify:Notify,pause:()=>void}
 const fileTypes='image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp'
 function useLocal(file:File|null,fallback:string){
@@ -124,6 +124,14 @@ function Editor({data,layer,open,change,notify,pause}:Props){
  const [cover,setCover]=useState(profile?data.profile?.avatar||'':old?.cover||'')
  const [background,setBackground]=useState(profile?data.profile?.background||'':old?.background||'')
  const [lyrics,setLyrics]=useState(oldTrack?.lyrics||'')
+ const [lyricsReady,setLyricsReady]=useState(!song||!layer.id||!!oldTrack?.lyrics||!oldTrack?.hasLyrics)
+ useEffect(()=>{
+  if(!song||!layer.id||oldTrack?.lyrics||!oldTrack?.hasLyrics){setLyricsReady(true);return}
+  let stop=false
+  setLyricsReady(false)
+  void read<{id:string,lyrics:string}>('/api/music?song='+encodeURIComponent(layer.id)).then(row=>{if(!stop){setLyrics(row.lyrics||'');setLyricsReady(true)}}).catch(e=>{if(!stop){notify(msg(e));setLyricsReady(true)}})
+  return ()=>{stop=true}
+ },[song,layer.id,oldTrack?.hasLyrics,oldTrack?.lyrics])
  const [cf,setCf]=useState<File|null>(null),[bf,setBf]=useState<File|null>(null),[file,setFile]=useState<File|null>(null)
  const src=useLocal(file,oldTrack?.audio||'')
  const [preview,setPreview]=useState(false)
@@ -167,6 +175,7 @@ function Editor({data,layer,open,change,notify,pause}:Props){
  async function save(e:React.FormEvent){
   e.preventDefault();if(busy)return
   setError('')
+  if(song&&!lyricsReady){setError('Дождись загрузки текста');return}
   if(song&&file&&!duration){setError('Проверь аудиофайл');return}
   if(song&&mode!=='draft'){
    if(!src||!duration){setError('Выбери аудиофайл и дождись определения длительности');return}
@@ -321,7 +330,7 @@ function Studio({data,layer,open,change,notify,pause}:Props){
       </div>
       {id===a.id&&<div className="studioSongs">
        {tracks.map(t=><div key={t.id} className="flex studioSong"><button className="libraryRow" onClick={()=>open({kind:'track',id:t.id})}>
-        <Music2 size={17}/><span className="info"><strong>{t.title}</strong><small>{clock(t.duration)}{t.lyrics?' · С текстом':''}{t.demo?' · Демо':''}</small></span><Pencil size={16}/>
+        <Music2 size={17}/><span className="info"><strong>{t.title}</strong><small>{clock(t.duration)}{(t.hasLyrics||t.lyrics)?' · С текстом':''}{t.demo?' · Демо':''}</small></span><Pencil size={16}/>
        </button>
        <button type="button" className="link blue" aria-label={'Видео · '+t.title} onClick={()=>{pause();open({kind:'video',id:t.id,album:a.id})}}><Clapperboard size={17}/>Видео</button>
        </div>)}

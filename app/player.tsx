@@ -357,6 +357,7 @@ function Lines({t,p,seek,edit}:{t:Track,p:Player,seek:(s:number)=>void,edit?:()=
   root.addEventListener('wheel',stop);root.addEventListener('touchstart',stop)
   return ()=>{stop();root.removeEventListener('wheel',stop);root.removeEventListener('touchstart',stop)}
  },[cursor,t.id])
+ if(!t.lyrics&&t.hasLyrics)return <div className="empty small" role="status">Загружаем текст…</div>
  if(!cues.length)return <div className="empty small"><Mic2 size={32}/>У этого трека пока нет текста{edit&&<button className="secondary" onClick={edit}>Добавить текст</button>}</div>
  if(typeof cursor==='string')return <div className={'leadIn'+(live&&p.playing?' running':'')}>
   <div className="equalIntro" aria-hidden>{Array.from({length:11},(_,i)=><i key={i} style={{animationDelay:-i*.18+'s'}}/>)}</div>

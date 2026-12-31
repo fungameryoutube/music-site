@@ -21,6 +21,9 @@ function guestLikes():string[]{
  try{const parsed=JSON.parse(localStorage.getItem(guestKey)||'[]');return Array.isArray(parsed)?parsed:[]}catch{return []}
 }
 function normalize(s:string){return s.toLowerCase().replaceAll('ё','е').trim()}
+function paintLyrics(catalog:Catalog,cache:Record<string,string>):Catalog{
+ return {...catalog,tracks:catalog.tracks.map(t=>cache[t.id]!=null?{...t,lyrics:cache[t.id]}:{...t,lyrics:t.lyrics||''})}
+}
 function route(){return window.location.hash.slice(1)||'home'}
 function Playing(){return <span className="bars"><i/><i/><i/><i/></span>}
 function recs(tracks:Track[],recent:string[],likes:string[]){
@@ -46,8 +49,14 @@ export default function Library({initial}:{initial:Catalog}){
  const toast=useRef<ReturnType<typeof setTimeout>|null>(null)
  const prevPage=useRef('albums')
  const pending=useRef(new Set<string>())
+ const lyricCache=useRef<Record<string,string>>({})
+ const [lyricHits,setLyricHits]=useState<string[]>([])
  const allTracks=useRef(data.tracks)
  allTracks.current=data.tracks
+ const remember=(rows:{id:string,lyrics:string}[])=>{
+  for(const row of rows)lyricCache.current[row.id]=row.lyrics||''
+  setData(prev=>paintLyrics(prev,lyricCache.current))
+ }
  function notify(message:string){
   setNotice(message)
   if(toast.current)clearTimeout(toast.current)
@@ -55,7 +64,7 @@ export default function Library({initial}:{initial:Catalog}){
  }
  const player=usePlayer(data,notify)
  const {likes,admin,profile,signedIn,studio}=data
- const refresh=async()=>{setData(await read<Catalog>())}
+ const refresh=async()=>{setData(paintLyrics(await read<Catalog>(),lyricCache.current))}
  const w=useWorld(data,notify,refresh)
  const world=page.startsWith('world/')
  function open(next:Layer|null){
@@ -82,7 +91,7 @@ export default function Library({initial}:{initial:Catalog}){
  const pop=()=>{if(!search.current?.offsetWidth)go('search');else search.current.focus()}
  const releaseTracks=(a:Album)=>albumOrder(tracks.filter(t=>t.album===a.id))
  const listA=albums.filter(a=>searching?normalize(a.title+' '+a.artist).includes(filter):liked?likes.includes(a.id):mine?a.mine:true)
- const listT=(liked||mine||searching?visible:tracks).filter(t=>searching?(!t.locked||t.mine)&&normalize([t.title,t.artist,t.genre,t.mood,t.lyrics,lookup(t)?.title].join(' ')).includes(filter):liked?likes.includes(t.id):mine?t.mine:page!=='tracks'||!genre||t.genre===genre)
+ const listT=(liked||mine||searching?visible:tracks).filter(t=>searching?(!t.locked||t.mine)&&(lyricHits.includes(t.id)||normalize([t.title,t.artist,t.genre,t.mood,t.lyrics,lookup(t)?.title].join(' ')).includes(filter)):liked?likes.includes(t.id):mine?t.mine:page!=='tracks'||!genre||t.genre===genre)
  if(liked){
   listA.sort((a,b)=>likes.indexOf(a.id)-likes.indexOf(b.id))
   listT.sort((a,b)=>likes.indexOf(a.id)-likes.indexOf(b.id))
@@ -145,13 +154,34 @@ export default function Library({initial}:{initial:Catalog}){
   }
   visit()
   window.addEventListener('hashchange',visit)
-  if(!initial.signedIn)setData(prev=>({...prev,likes:guestLikes()}))
+  if(!initial.signedIn)setData(prev=>paintLyrics({...prev,likes:guestLikes()},lyricCache.current))
   const restore=(event:PageTransitionEvent)=>{if(event.persisted)window.location.reload()}
   const words=(event:Event)=>setData(prev=>({...prev,words:(event as CustomEvent<string[]>).detail}))
   window.addEventListener('pageshow',restore)
   window.addEventListener('stm-words',words)
   return ()=>{window.removeEventListener('hashchange',visit);window.removeEventListener('pageshow',restore);window.removeEventListener('stm-words',words)}
  },[])
+ useEffect(()=>{
+  if(!album)return
+  let stop=false
+  void read<{tracks:{id:string,lyrics:string}[]}>('/api/music?album='+encodeURIComponent(album.id)).then(row=>{if(!stop)remember(row.tracks)}).catch(()=>{})
+  return ()=>{stop=true}
+ },[album?.id])
+ useEffect(()=>{
+  const opened=layer&&['lyrics','full','film','track','video'].includes(layer.kind)?(layer.id||current?.id||''):page.startsWith('world/dna/')?decodeURIComponent(page.slice(10)):''
+  if(!opened)return
+  let stop=false
+  void read<{id:string,lyrics:string}>('/api/music?song='+encodeURIComponent(opened)).then(row=>{if(!stop)remember([row])}).catch(()=>{})
+  return ()=>{stop=true}
+ },[layer?.kind,layer?.id,current?.id,page])
+ useEffect(()=>{
+  if(!searching||!filter){setLyricHits([]);return}
+  let stop=false
+  const timer=setTimeout(()=>{
+   void read<{matches:string[]}>('/api/music?q='+encodeURIComponent(q)).then(row=>{if(!stop)setLyricHits(Array.isArray(row.matches)?row.matches:[])}).catch(()=>{if(!stop)setLyricHits([])})
+  },80)
+  return ()=>{stop=true;clearTimeout(timer)}
+ },[searching,filter,q])
  const keys=useRef<(e:KeyboardEvent)=>void>(()=>{})
  keys.current=(e:KeyboardEvent)=>{
   if(player.blind||e.ctrlKey||e.altKey||e.metaKey)return
@@ -183,7 +213,7 @@ export default function Library({initial}:{initial:Catalog}){
  },[])
  const change:Change=async(action,body={})=>{
   const result=await post(action,body)
-  const fresh=await read<Catalog>()
+  const fresh=paintLyrics(await read<Catalog>(),lyricCache.current)
   if(!fresh.signedIn)fresh.likes=guestLikes()
   setData(fresh)
   if((action==='dropAlbum'&&album?.id===body.id)||(action==='clearDemos'&&album?.demo))go('home')
@@ -243,7 +273,7 @@ export default function Library({initial}:{initial:Catalog}){
     {t.genre&&<button className="trackGenre" onClick={()=>{go('tracks');setGenre(t.genre)}}>{t.genre}</button>}
     <div className="trackExtras flex">
      {t.video&&<Icon className="rowClip" title={'Клип · '+t.title} onClick={()=>open({kind:'clip',id:t.id})}><Film size={19}/></Icon>}
-     {t.lyrics&&<Icon title={'Текст · '+t.title} className="rowLyrics" onClick={()=>open({kind:'lyrics',id:t.id})}><Mic2 size={18}/></Icon>}
+     {(t.hasLyrics||t.lyrics)&&<Icon title={'Текст · '+t.title} className="rowLyrics" onClick={()=>open({kind:'lyrics',id:t.id})}><Mic2 size={18}/></Icon>}
      <Icon className="rowComments" title={'Комментарии · '+t.title} onClick={()=>open({kind:'comments',id:t.id})}><MessageCircle size={18}/>{t.count>0&&<small>{t.count}</small>}</Icon>
      <Like active={likes.includes(t.id)} click={()=>favorite(t.id)}/>
      <time>{clock(t.duration)}</time>

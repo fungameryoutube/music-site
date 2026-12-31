@@ -10,32 +10,61 @@ const asText=(v:unknown,n=100,required=false)=>{
  check(!required||a,'Заполни обязательные поля')
  return a
 }
-export async function readCatalog(db:D1Database,{uid,admin,role}:Viewer){
+const fold=(s:string)=>s.toLowerCase().replaceAll('ё','е')
+async function readable(db:D1Database,viewer:Viewer,withLyrics=false){
  await initialize(db)
- const [albums,tracks,likes,profile,portrait,words]=await db.batch<Record<string,unknown>>([
+ const [albums,tracks]=await db.batch<Record<string,unknown>>([
   db.prepare('SELECT * FROM albums ORDER BY created DESC'),
-  db.prepare('SELECT t.*, (SELECT count(*) FROM comments c WHERE c.track=t.id) AS count FROM tracks t ORDER BY t.created DESC'),
-  db.prepare('SELECT item FROM likes WHERE uid=? ORDER BY created DESC').bind(uid),
-  db.prepare('SELECT nickname,avatar,background,anonymous FROM profiles WHERE uid=?').bind(uid),
-  db.prepare("SELECT avatar FROM profiles WHERE uid=(SELECT value FROM settings WHERE name='owner')"),
-  db.prepare("SELECT name FROM settings WHERE name IN ('class:listener','class:artist') AND ?=1").bind(Number(admin))
+  db.prepare(withLyrics
+   ?'SELECT t.*, (SELECT count(*) FROM comments c WHERE c.track=t.id) AS count FROM tracks t ORDER BY t.created DESC'
+   :'SELECT t.id,t.album,t.title,t.artist,t.duration,t.audio,t.cover,t.background,t.created,t.demo,t.genre,t.video,t.position,t.extra, CASE WHEN t.lyrics<>\'\' THEN 1 ELSE 0 END AS hasLyrics, (SELECT count(*) FROM comments c WHERE c.track=t.id) AS count FROM tracks t ORDER BY t.created DESC')
  ])
- const own=new Set(albums.results.filter(a=>!!uid&&(a.owner?a.owner===uid:admin)).map(a=>a.id))
- const canRead=await policy(db,{uid,admin,role})
+ const own=new Set(albums.results.filter(a=>!!viewer.uid&&(a.owner?a.owner===viewer.uid:viewer.admin)).map(a=>a.id))
+ const canRead=await policy(db,viewer)
  const shown=new Set<string>()
- const available=tracks.results.flatMap(({extra,...t})=>{
+ const available=tracks.results.flatMap(({extra,lyrics,hasLyrics,...t})=>{
   const meta=JSON.parse(String(extra)) as import('./access').Meta
   const mine=own.has(t.album)
   const owner=albums.results.find(a=>a.id===t.album)?.owner
-  if(!canRead(meta,owner)||!t.audio&&!mine&&!admin)return []
+  if(!canRead(meta,owner)||!t.audio&&!mine&&!viewer.admin)return []
   shown.add(String(t.album))
   const {hash,salt,revision,people,...fields}=meta
-  return [{...t,...fields,people:admin||mine?people:undefined,locked:!isOpen(meta),mine,
+  return [{...t,...fields,people:viewer.admin||mine?people:undefined,locked:!isOpen(meta),mine,
+   lyrics:withLyrics?String(lyrics||''):'',hasLyrics:withLyrics?!!String(lyrics||''):!!Number(hasLyrics),
    audio:t.demo?String(t.audio).replace(/^\/sound\/([0-4])\.mp3$/,'/api/demo?id=$1'):t.audio}]
  })
+ return {albums:albums.results,own,shown,available}
+}
+export async function readCatalog(db:D1Database,viewer:Viewer){
+ const {uid,admin,role}=viewer
+ const [{albums,own,shown,available},likes,profile,portrait,words]=await Promise.all([
+  readable(db,viewer),
+  db.prepare('SELECT item FROM likes WHERE uid=? ORDER BY created DESC').bind(uid).all<Record<string,unknown>>(),
+  db.prepare('SELECT nickname,avatar,background,anonymous FROM profiles WHERE uid=?').bind(uid).all<Record<string,unknown>>(),
+  db.prepare("SELECT avatar FROM profiles WHERE uid=(SELECT value FROM settings WHERE name='owner')").all<Record<string,unknown>>(),
+  db.prepare("SELECT name FROM settings WHERE name IN ('class:listener','class:artist') AND ?=1").bind(Number(admin)).all<Record<string,unknown>>()
+ ])
  const studio=admin||role==='artist'
- return {role,studio,words:words.results.map(w=>String(w.name).slice(6)),albums:albums.results.filter(a=>admin||own.has(String(a.id))||shown.has(String(a.id))).map(({owner,...a})=>({...a,mine:own.has(a.id)})),
+ return {role,studio,words:words.results.map(w=>String(w.name).slice(6)),albums:albums.filter(a=>admin||own.has(String(a.id))||shown.has(String(a.id))).map(({owner,...a})=>({...a,mine:own.has(a.id)})),
  tracks:available,likes:likes.results.map(v=>v.item),profile:profile.results[0]||null,artistAvatar:portrait.results[0]?.avatar||'/art/blue.webp',admin,signedIn:!!uid}
+}
+export async function readSongLyrics(db:D1Database,viewer:Viewer,id:string){
+ await requireSong(db,viewer,id)
+ const row=await db.prepare('SELECT lyrics FROM tracks WHERE id=?').bind(id).first<{lyrics:string}>()
+ check(row,'Трек недоступен',404)
+ return {id,lyrics:row.lyrics||''}
+}
+export async function readAlbumLyrics(db:D1Database,viewer:Viewer,albumId:string){
+ const album=await db.prepare('SELECT id,owner FROM albums WHERE id=?').bind(albumId).first<{id:string,owner:string}>()
+ check(album&&await canSeeAlbum(db,viewer,album),'Релиз не найден',404)
+ const {available}=await readable(db,viewer,true)
+ return {album:albumId,tracks:available.filter(t=>String((t as unknown as {album:unknown}).album)===albumId).map(t=>({id:String((t as unknown as {id:unknown}).id),lyrics:t.lyrics}))}
+}
+export async function searchLyrics(db:D1Database,viewer:Viewer,query:string){
+ const needle=fold(query.trim()).slice(0,200)
+ if(!needle)return {matches:[] as string[]}
+ const {available}=await readable(db,viewer,true)
+ return {matches:available.filter(t=>fold(t.lyrics).includes(needle)).map(t=>String((t as unknown as {id:unknown}).id))}
 }
 export async function comments(db:D1Database,viewer:Viewer,track:string,before:number){
  await requireSong(db,viewer,track)
