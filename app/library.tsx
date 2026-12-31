@@ -7,6 +7,7 @@ import {Atmosphere} from './visuals'
 const Stage=lazy(()=>import('./stage').then(m=>({default:m.Stage})))
 import {Bell,ListMusic,Orbit,History,AudioLines,ChevronDown,ChevronLeft,ChevronRight,Clapperboard,Disc3,Ellipsis,Film,Heart,House,Info,ListEnd,ListPlus,MessageCircle,Mic2,Music2,Pencil,Plus,Search,Share2,UserRound,X,Upload,LockKeyhole} from 'lucide-react'
 import {type Album,type Catalog,type Track,imageFor,numTracks,clock,albumOrder,roleName} from '@/lib/music'
+import {forgetLyrics,paintLyrics,rememberLyrics,rememberSavedLyrics} from '@/lib/lyrics-cache'
 import {usePlayer,PlayerBar,Listening} from './player'
 import {Tools} from './editor'
 import {Icon,Like,State,Avatar,Modal,read,post,worldPost,msg,keepArt,type Change,type Layer} from './ui'
@@ -46,8 +47,14 @@ export default function Library({initial}:{initial:Catalog}){
  const toast=useRef<ReturnType<typeof setTimeout>|null>(null)
  const prevPage=useRef('albums')
  const pending=useRef(new Set<string>())
+ const lyricCache=useRef<Record<string,string>>({})
+ const [lyricHits,setLyricHits]=useState<string[]>([])
  const allTracks=useRef(data.tracks)
  allTracks.current=data.tracks
+ const remember=(rows:{id:string,lyrics:string}[])=>{
+  rememberLyrics(lyricCache.current,rows)
+  setData(prev=>paintLyrics(prev,lyricCache.current))
+ }
  function notify(message:string){
   setNotice(message)
   if(toast.current)clearTimeout(toast.current)
@@ -55,7 +62,7 @@ export default function Library({initial}:{initial:Catalog}){
  }
  const player=usePlayer(data,notify)
  const {likes,admin,profile,signedIn,studio}=data
- const refresh=async()=>{setData(await read<Catalog>())}
+ const refresh=async()=>{setData(paintLyrics(await read<Catalog>(),lyricCache.current))}
  const w=useWorld(data,notify,refresh)
  const world=page.startsWith('world/')
  function open(next:Layer|null){
@@ -82,7 +89,7 @@ export default function Library({initial}:{initial:Catalog}){
  const pop=()=>{if(!search.current?.offsetWidth)go('search');else search.current.focus()}
  const releaseTracks=(a:Album)=>albumOrder(tracks.filter(t=>t.album===a.id))
  const listA=albums.filter(a=>searching?normalize(a.title+' '+a.artist).includes(filter):liked?likes.includes(a.id):mine?a.mine:true)
- const listT=(liked||mine||searching?visible:tracks).filter(t=>searching?(!t.locked||t.mine)&&normalize([t.title,t.artist,t.genre,t.mood,t.lyrics,lookup(t)?.title].join(' ')).includes(filter):liked?likes.includes(t.id):mine?t.mine:page!=='tracks'||!genre||t.genre===genre)
+ const listT=(liked||mine||searching?visible:tracks).filter(t=>searching?(!t.locked||t.mine)&&(lyricHits.includes(t.id)||normalize([t.title,t.artist,t.genre,t.mood,t.lyrics,lookup(t)?.title].join(' ')).includes(filter)):liked?likes.includes(t.id):mine?t.mine:page!=='tracks'||!genre||t.genre===genre)
  if(liked){
   listA.sort((a,b)=>likes.indexOf(a.id)-likes.indexOf(b.id))
   listT.sort((a,b)=>likes.indexOf(a.id)-likes.indexOf(b.id))
@@ -145,13 +152,34 @@ export default function Library({initial}:{initial:Catalog}){
   }
   visit()
   window.addEventListener('hashchange',visit)
-  if(!initial.signedIn)setData(prev=>({...prev,likes:guestLikes()}))
+  if(!initial.signedIn)setData(prev=>paintLyrics({...prev,likes:guestLikes()},lyricCache.current))
   const restore=(event:PageTransitionEvent)=>{if(event.persisted)window.location.reload()}
   const words=(event:Event)=>setData(prev=>({...prev,words:(event as CustomEvent<string[]>).detail}))
   window.addEventListener('pageshow',restore)
   window.addEventListener('stm-words',words)
   return ()=>{window.removeEventListener('hashchange',visit);window.removeEventListener('pageshow',restore);window.removeEventListener('stm-words',words)}
  },[])
+ useEffect(()=>{
+  if(!album)return
+  let stop=false
+  void read<{tracks:{id:string,lyrics:string}[]}>('/api/music?album='+encodeURIComponent(album.id)).then(row=>{if(!stop)remember(row.tracks)}).catch(()=>{})
+  return ()=>{stop=true}
+ },[album?.id])
+ useEffect(()=>{
+  const opened=layer&&['lyrics','full','film','track','video'].includes(layer.kind)?(layer.id||current?.id||''):page.startsWith('world/dna/')?decodeURIComponent(page.slice(10)):''
+  if(!opened)return
+  let stop=false
+  void read<{id:string,lyrics:string}>('/api/music?song='+encodeURIComponent(opened)).then(row=>{if(!stop)remember([row])}).catch(()=>{})
+  return ()=>{stop=true}
+ },[layer?.kind,layer?.id,current?.id,page])
+ useEffect(()=>{
+  if(!searching||!filter){setLyricHits([]);return}
+  let stop=false
+  const timer=setTimeout(()=>{
+   void read<{matches:string[]}>('/api/music?q='+encodeURIComponent(q)).then(row=>{if(!stop)setLyricHits(Array.isArray(row.matches)?row.matches:[])}).catch(()=>{if(!stop)setLyricHits([])})
+  },80)
+  return ()=>{stop=true;clearTimeout(timer)}
+ },[searching,filter,q])
  const keys=useRef<(e:KeyboardEvent)=>void>(()=>{})
  keys.current=(e:KeyboardEvent)=>{
   if(player.blind||e.ctrlKey||e.altKey||e.metaKey)return
@@ -183,7 +211,16 @@ export default function Library({initial}:{initial:Catalog}){
  },[])
  const change:Change=async(action,body={})=>{
   const result=await post(action,body)
-  const fresh=await read<Catalog>()
+  if(action==='track'){
+   const id=String(body.id||result.id||'')
+   rememberSavedLyrics(lyricCache.current,id,String(body.lyrics??''))
+   if(id){
+    try{rememberLyrics(lyricCache.current,[await read<{id:string,lyrics:string}>('/api/music?song='+encodeURIComponent(id))])}
+    catch{}
+   }
+  }
+  if(action==='dropTrack')forgetLyrics(lyricCache.current,String(body.id||''))
+  const fresh=paintLyrics(await read<Catalog>(),lyricCache.current)
   if(!fresh.signedIn)fresh.likes=guestLikes()
   setData(fresh)
   if((action==='dropAlbum'&&album?.id===body.id)||(action==='clearDemos'&&album?.demo))go('home')
@@ -243,7 +280,7 @@ export default function Library({initial}:{initial:Catalog}){
     {t.genre&&<button className="trackGenre" onClick={()=>{go('tracks');setGenre(t.genre)}}>{t.genre}</button>}
     <div className="trackExtras flex">
      {t.video&&<Icon className="rowClip" title={'Клип · '+t.title} onClick={()=>open({kind:'clip',id:t.id})}><Film size={19}/></Icon>}
-     {t.lyrics&&<Icon title={'Текст · '+t.title} className="rowLyrics" onClick={()=>open({kind:'lyrics',id:t.id})}><Mic2 size={18}/></Icon>}
+     {(t.hasLyrics||t.lyrics)&&<Icon title={'Текст · '+t.title} className="rowLyrics" onClick={()=>open({kind:'lyrics',id:t.id})}><Mic2 size={18}/></Icon>}
      <Icon className="rowComments" title={'Комментарии · '+t.title} onClick={()=>open({kind:'comments',id:t.id})}><MessageCircle size={18}/>{t.count>0&&<small>{t.count}</small>}</Icon>
      <Like active={likes.includes(t.id)} click={()=>favorite(t.id)}/>
      <time>{clock(t.duration)}</time>

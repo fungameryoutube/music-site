@@ -5,7 +5,8 @@ import {AccountOptions,SignForm,Access,ProfileMenu,Privacy} from './account'
 import React,{useEffect,useRef,useState} from 'react'
 import {Clapperboard,Plus,BookOpen,Trash2,Pencil,Music2,LogOut,UserRound,ImagePlus,FileMusic,FileText,Clock3,Download,RotateCcw,LoaderCircle,X,Mic2,ChevronDown,ChevronRight,CloudUpload} from 'lucide-react'
 import {type Catalog,genres,moods,accessNames,albumOrder,imageFor,bgFor,numTracks,clock,stamp,example,lyricIssue,parseLyrics,cueIndex} from '@/lib/music'
-import {type Change,type Layer,type Open,type Notify,Modal,Icon,msg,upload,About,inputDate,stampDate} from './ui'
+import {canSaveEditedLyrics,lyricsAlreadyLoaded,lyricsStateAfterLoad} from '@/lib/lyrics-cache'
+import {type Change,type Layer,type Open,type Notify,Modal,Icon,msg,upload,About,inputDate,stampDate,read} from './ui'
 type Props={data:Catalog,change:Change,open:Open,layer:Layer,notify:Notify,pause:()=>void}
 const fileTypes='image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp'
 function useLocal(file:File|null,fallback:string){
@@ -124,6 +125,28 @@ function Editor({data,layer,open,change,notify,pause}:Props){
  const [cover,setCover]=useState(profile?data.profile?.avatar||'':old?.cover||'')
  const [background,setBackground]=useState(profile?data.profile?.background||'':old?.background||'')
  const [lyrics,setLyrics]=useState(oldTrack?.lyrics||'')
+ const [lyricsLoad,setLyricsLoad]=useState(()=>lyricsAlreadyLoaded(oldTrack)||!song||!layer.id?lyricsStateAfterLoad(true):{ready:false,failed:false})
+ const [lyricsError,setLyricsError]=useState('')
+ useEffect(()=>{
+  if(!song||!layer.id||lyricsAlreadyLoaded(oldTrack)){
+   if(oldTrack?.lyrics)setLyrics(current=>current||oldTrack.lyrics||'')
+   setLyricsLoad(lyricsStateAfterLoad(true));setLyricsError('');return
+  }
+  let stop=false
+  setLyricsLoad({ready:false,failed:false})
+  setLyricsError('')
+  void read<{id:string,lyrics:string}>('/api/music?song='+encodeURIComponent(layer.id)).then(row=>{
+   if(!stop){setLyrics(row.lyrics||'');setLyricsLoad(lyricsStateAfterLoad(true));setLyricsError('')}
+  }).catch(e=>{
+   if(!stop){
+    const message=msg(e)
+    notify(message)
+    setLyricsError(message)
+    setLyricsLoad(lyricsStateAfterLoad(false))
+   }
+  })
+  return ()=>{stop=true}
+ },[song,layer.id,oldTrack?.hasLyrics,oldTrack?.lyrics])
  const [cf,setCf]=useState<File|null>(null),[bf,setBf]=useState<File|null>(null),[file,setFile]=useState<File|null>(null)
  const src=useLocal(file,oldTrack?.audio||'')
  const [preview,setPreview]=useState(false)
@@ -167,6 +190,7 @@ function Editor({data,layer,open,change,notify,pause}:Props){
  async function save(e:React.FormEvent){
   e.preventDefault();if(busy)return
   setError('')
+  if(song&&layer.id&&!canSaveEditedLyrics(lyricsLoad)){setError(lyricsLoad.failed?(lyricsError||'Не удалось загрузить текст'):'Дождись загрузки текста');return}
   if(song&&file&&!duration){setError('Проверь аудиофайл');return}
   if(song&&mode!=='draft'){
    if(!src||!duration){setError('Выбери аудиофайл и дождись определения длительности');return}
@@ -258,6 +282,7 @@ function Editor({data,layer,open,change,notify,pause}:Props){
        <button className="link" type="button" onClick={()=>{setVF(null);setClip('');setError('')}}><X size={15}/> Убрать клип</button></>}
      </div>
      <Lyrics value={lyrics} set={setLyrics} source={src} duration={duration} playerRef={audioRef} pause={()=>{pause();clipRef.current?.pause()}} error={setError}/>
+     {layer.id&&!canSaveEditedLyrics(lyricsLoad)&&<p className={lyricsLoad.failed?'error':'muted'} role={lyricsLoad.failed?'alert':'status'}>{lyricsLoad.failed?(lyricsError||'Не удалось загрузить текст'):'Загружаем текст…'}</p>}
      <button type="button" className="secondary" disabled={!duration||!src} onClick={()=>{
       const issue=lyricIssue(lyrics,duration);setError(issue)
       if(!issue){pause();audioRef.current?.pause();clipRef.current?.pause();setPreview(true)}
@@ -278,7 +303,7 @@ function Editor({data,layer,open,change,notify,pause}:Props){
      <div className="flex"><button type="button" className="secondary" onClick={()=>setConfirm(false)}>Отмена</button><button type="button" className="primary dangerBg" onClick={remove}>Удалить</button></div>
     </div>:<div className="spread formActions">
      {old?<button type="button" className="link danger" onClick={()=>setConfirm(true)}><Trash2 size={17}/> Удалить</button>:profile?<button type="button" className="link" onClick={back}>Отмена</button>:<button type="button" className="link" onClick={back}>Отмена</button>}
-     <button type="submit" className="primary" disabled={!!busy}>{busy?<><LoaderCircle className="spin" size={18}/>{busy}</>:profile&&!data.profile?'Создать профиль':album&&!old?'Создать альбом':song?mode==='draft'?'Сохранить черновик':mode==='schedule'?'Запланировать':mode==='public'&&(!old||oldTrack?.locked)?'Опубликовать':'Сохранить':'Сохранить'}</button>
+     <button type="submit" className="primary" disabled={!!busy||(song&&!!layer.id&&!canSaveEditedLyrics(lyricsLoad))}>{busy?<><LoaderCircle className="spin" size={18}/>{busy}</>:profile&&!data.profile?'Создать профиль':album&&!old?'Создать альбом':song?mode==='draft'?'Сохранить черновик':mode==='schedule'?'Запланировать':mode==='public'&&(!old||oldTrack?.locked)?'Опубликовать':'Сохранить':'Сохранить'}</button>
     </div>}
    </fieldset>
   </form>
@@ -321,7 +346,7 @@ function Studio({data,layer,open,change,notify,pause}:Props){
       </div>
       {id===a.id&&<div className="studioSongs">
        {tracks.map(t=><div key={t.id} className="flex studioSong"><button className="libraryRow" onClick={()=>open({kind:'track',id:t.id})}>
-        <Music2 size={17}/><span className="info"><strong>{t.title}</strong><small>{clock(t.duration)}{t.lyrics?' · С текстом':''}{t.demo?' · Демо':''}</small></span><Pencil size={16}/>
+        <Music2 size={17}/><span className="info"><strong>{t.title}</strong><small>{clock(t.duration)}{(t.hasLyrics||t.lyrics)?' · С текстом':''}{t.demo?' · Демо':''}</small></span><Pencil size={16}/>
        </button>
        <button type="button" className="link blue" aria-label={'Видео · '+t.title} onClick={()=>{pause();open({kind:'video',id:t.id,album:a.id})}}><Clapperboard size={17}/>Видео</button>
        </div>)}

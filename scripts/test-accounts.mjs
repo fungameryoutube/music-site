@@ -1,5 +1,6 @@
 import {Miniflare} from 'miniflare'
 import {albumOrder,leadIn,vocalCues,cueIndex} from '../lib/music.ts'
+import {canSaveEditedLyrics,lyricsAlreadyLoaded,lyricsStateAfterLoad,paintLyrics,rememberLyrics,rememberSavedLyrics} from '../lib/lyrics-cache.ts'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import {strict as assert} from 'node:assert'
@@ -9,6 +10,19 @@ assert.equal(cues.length,2)
 assert.deepEqual([0,7.88,8.88,9.88,10.88].map(t=>leadIn(cues[0].at,t)),['♪','3','2','1',null])
 assert.equal(cueIndex(cues,10.88),0)
 assert.equal(cueIndex(cues,13.12),1)
+// Catalog refresh returns empty lyrics. After a save the client must replace the cached text,
+// otherwise paintLyrics would show the previous lyricCache value. A failed lyrics request
+// must keep the editor from saving, even if the field is empty.
+const listed={tracks:[{id:'demo-0',lyrics:'',hasLyrics:true}]}
+const cache={'demo-0':'старый текст'}
+rememberLyrics(cache,[{id:'demo-0',lyrics:'старый текст'}])
+assert.equal(paintLyrics(listed,cache).tracks[0].lyrics,'старый текст')
+rememberSavedLyrics(cache,'demo-0','новый текст после правки')
+assert.equal(paintLyrics(listed,cache).tracks[0].lyrics,'новый текст после правки')
+assert.equal(lyricsAlreadyLoaded({lyrics:'',hasLyrics:true}),false)
+assert.equal(canSaveEditedLyrics(lyricsStateAfterLoad(false)),false)
+assert.equal(canSaveEditedLyrics({ready:true,failed:false}),true)
+assert.equal(canSaveEditedLyrics({ready:false,failed:false}),false)
 assert.equal(vocalCues('[00:00.00]1\n[00:02.30]Один')[0].line,'1')
 assert.deepEqual(albumOrder([{id:'b',created:2,position:0},{id:'a',created:1,position:0},{id:'c',created:3,position:2}]).map(t=>t.id),['a','c','b'])
 console.log('PASS Album order, instrumental intro and timed lyrics')
@@ -48,6 +62,9 @@ try{
  await send('/api/media?key=fake','',401)
  await send('/api/demo?id=0','',401)
  await send('/api/music?track=demo-0','',401)
+ await send('/api/music?song=demo-0','',401)
+ await send('/api/music?album=release-0','',401)
+ await send('/api/music?q=проводах','',401)
  await send('/api/music','',401,JSON.stringify({action:'comment',id:'demo-0',body:'проверка'}))
  await send('/api/music','',401,null,{'oai-authenticated-user-id':'111','oai-authenticated-user-email':'user@example.test'})
  await auth('register',credentials,'',403)
@@ -59,6 +76,15 @@ try{
  assert.ok(info.admin&&info.signedIn&&info.profile.nickname===credentials.username)
  assert.equal(info.tracks.length,5)
  assert.equal(info.tracks[0].audio,'/api/demo?id=0')
+ assert.ok(info.tracks.every(t=>!t.lyrics))
+ assert.ok(!JSON.stringify(info).includes('В проводах гудит проспект'))
+ assert.ok(info.tracks.find(t=>t.id==='demo-0')?.hasLyrics)
+ const demoLyrics=await (await send('/api/music?song=demo-0',user)).json()
+ assert.ok(demoLyrics.lyrics.includes('В проводах гудит проспект'))
+ const albumLyrics=await (await send('/api/music?album=release-0',user)).json()
+ assert.ok(albumLyrics.tracks.some(t=>t.id==='demo-0'&&t.lyrics.includes('После полуночи')))
+ assert.ok((await (await send('/api/music?q='+encodeURIComponent('проводах'),user)).json()).matches.includes('demo-0'))
+ console.log('PASS Catalog list omits lyrics, open track and album return them, lyric search still matches')
  assert.ok((await (await send('/',user)).text()).includes('Мои релизы'))
  assert.ok(!(await (await send('/')).text()).includes('Ночной рейс'))
  const mp3=await fs.readFile('private/audio/0.mp3')
@@ -107,12 +133,24 @@ try{
  const song=(await (await upload('audio',artist,mp3,'audio/mpeg')).json()).url
  const stub=Buffer.from('local-video-stream-test')
  const video=(await (await upload('video',artist,stub,'video/mp4')).json()).url
- const input={...base,audio:song,duration:39.6,lyrics:'',album:'',genre:'Хип-хоп',video}
+ const input={...base,audio:song,duration:39.6,lyrics:'Скрытая строка каталога',album:'',genre:'Хип-хоп',video}
  await mutate(artist,'track',{...input,album:'release-0'},403)
  const {id:t}=await mutate(artist,'track',input)
  const own=await read(artist)
  const single=own.tracks.find(x=>x.id===t)
  assert.ok(single.mine&&single.genre==='Хип-хоп'&&single.video===video&&own.albums.find(a=>a.id===single.album).singles)
+ assert.ok(!single.lyrics&&single.hasLyrics)
+ assert.equal((await (await send('/api/music?song='+t,artist)).json()).lyrics,input.lyrics)
+ const editedLyrics='Новая строка после правки'
+ await mutate(artist,'track',{...input,id:t,lyrics:editedLyrics})
+ const afterEdit=await read(artist)
+ const edited=afterEdit.tracks.find(x=>x.id===t)
+ assert.ok(!edited.lyrics&&edited.hasLyrics)
+ assert.equal((await (await send('/api/music?song='+t,artist)).json()).lyrics,editedLyrics)
+ assert.ok((await (await send('/api/music?q='+encodeURIComponent('Новая строка'),artist)).json()).matches.includes(t))
+ assert.ok(!(await (await send('/api/music?q='+encodeURIComponent('Скрытая строка'),artist)).json()).matches.includes(t))
+ await mutate(artist,'track',{...input,id:t,lyrics:input.lyrics})
+ assert.equal((await (await send('/api/music?song='+t,artist)).json()).lyrics,input.lyrics)
  await send(video,'',401)
  assert.deepEqual(Buffer.from(await (await send(video,artist,206,null,{range:'bytes=1-7'})).arrayBuffer()),stub.subarray(1,8))
  const pics=[]
@@ -190,9 +228,13 @@ try{
  await mutate(listener,'like',{id:release,active:true},404)
  await send(song,listener,404);await send(video,listener,404)
  await send('/api/music?track='+t,listener,404)
+ await send('/api/music?song='+t,listener,404)
+ await send('/api/music?album='+release,listener,404)
+ assert.ok(!(await (await send('/api/music?q='+encodeURIComponent('Скрытая строка'),listener)).json()).matches.includes(t))
  await world(listener,'unlock',{ref:t,code:'bad'},403)
  await world(listener,'unlock',{ref:t,code:word})
  await send(song,listener)
+ assert.equal((await (await send('/api/music?song='+t,listener)).json()).lyrics,input.lyrics)
  const newWord=randomBytes(14).toString('hex')
  await edit({mode:'code',code:newWord})
  await send(song,listener,404)
@@ -201,6 +243,7 @@ try{
  await send(song,listener)
  await edit({mode:'draft',people:'testname',description:'DRAFT-NOTES'})
  await send(song,listener,404)
+ await send('/api/music?song='+t,listener,404)
  await edit({mode:'schedule',until:Date.now()+3600000})
  await send(song,listener,404)
  await edit({mode:'people',people:'audience'})
