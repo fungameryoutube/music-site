@@ -144,6 +144,7 @@ try{
  assert.equal((await read(artist)).profile.anonymous,1)
  console.log('PASS One-use artist, reserved name, ownership checks, singles, albums, genres, clips, likes and privacy')
  const owner=await auth('login',{...credentials,password})
+ assert.ok((await read(owner)).albums.some(a=>a.id===hidden&&!a.mine))
  const word=randomBytes(15).toString('hex')
  const listenerCode=randomBytes(15).toString('hex')
  const listenerCred={username:'audience',password:randomBytes(18).toString('hex'),invite:listenerCode}

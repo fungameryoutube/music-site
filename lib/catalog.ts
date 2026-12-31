@@ -34,7 +34,7 @@ export async function readCatalog(db:D1Database,{uid,admin,role}:Viewer){
    audio:t.demo?String(t.audio).replace(/^\/sound\/([0-4])\.mp3$/,'/api/demo?id=$1'):t.audio}]
  })
  const studio=admin||role==='artist'
- return {role,studio,words:words.results.map(w=>String(w.name).slice(6)),albums:albums.results.filter(a=>own.has(String(a.id))||shown.has(String(a.id))).map(({owner,...a})=>({...a,mine:own.has(a.id)})),
+ return {role,studio,words:words.results.map(w=>String(w.name).slice(6)),albums:albums.results.filter(a=>admin||own.has(String(a.id))||shown.has(String(a.id))).map(({owner,...a})=>({...a,mine:own.has(a.id)})),
  tracks:available,likes:likes.results.map(v=>v.item),profile:profile.results[0]||null,artistAvatar:portrait.results[0]?.avatar||'/art/blue.webp',admin,signedIn:!!uid}
 }
 export async function comments(db:D1Database,viewer:Viewer,track:string,before:number){
