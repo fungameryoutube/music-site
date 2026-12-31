@@ -2,7 +2,7 @@
 import {Grip} from './playlists'
 import {useTone,MixPanel} from './sound'
 import {LyricFilm} from './lyric-film'
-import {Visualizer,styles} from './visuals'
+import {Garland,Visualizer,styles} from './visuals'
 import {worldPost} from './ui'
 import React,{lazy,Suspense,useEffect,useState,useRef,useMemo} from 'react'
 const SpatialViz=lazy(()=>import('./stage').then(m=>({default:m.SpatialViz})))
@@ -235,6 +235,7 @@ export function PlayerBar({p,data,open,favorite}:Props){
  const t=p.current
  const full=()=>open({kind:'full'})
  return <>{p.node}{t&&!p.blind&&<footer className={'bar'+(p.playing?' playing':'')}>
+  <Garland place="player"/>
   <div className="shell barIn">
    <div className="barSong">
     <button className="song flex" onClick={full} aria-label={'Развернуть плеер · '+t.title} title="Развернуть плеер"><img src={imageFor(t,p.album)} alt="" onError={keepArt}/><span className="info"><strong>{t.title}</strong><small>{t.artist}</small></span></button>
