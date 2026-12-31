@@ -45,7 +45,19 @@
 @keyframes orbitTurn{to{transform:rotate(360deg)}}
 .worldSplash:after{animation:orbitTilt 12s ease-in-out infinite alternate}
 @keyframes orbitTilt{from{transform:translate(-50%,-50%) rotate(-24deg)}to{transform:translate(-50%,-50%) rotate(-12deg)}}
-.atmos i{inset:auto;right:auto;bottom:auto;width:1px;height:28px}
+.atmos i,.atmos canvas,.atmos svg{display:none}
+.stage{background:radial-gradient(ellipse at 78% 72%,#1a3d78 0%,transparent 42%),radial-gradient(ellipse at 18% 12%,#14264f 0%,transparent 36%),linear-gradient(#07101f,#03060e)}
+.garland{pointer-events:none;position:absolute;left:42px;right:42px;top:-12px;height:16px;z-index:4}
+.garland svg{position:absolute;inset:0;width:100%;height:100%}
+.garland i{position:absolute;top:6px;width:8px;height:8px;margin-left:-4px;border-radius:50%;box-shadow:0 0 7px currentColor,0 0 2px #fff8;animation:bulb 2.8s ease-in-out infinite}
+.bar{overflow:visible}
+@keyframes bulb{50%{opacity:.5;transform:translateY(1px)}}
+@media(max-width:760px){
+ .garland.player{top:auto;bottom:2px;left:16px;right:16px;height:11px}
+ .garland i{width:5px;height:5px;margin-left:-2px;top:4px}
+}
+@media(prefers-reduced-motion:reduce){.garland i{animation:none}}
+[data-motion=off] .garland i{animation:none}
 @media(max-width:760px){
  .bondMap{grid-template-columns:1fr}
  .bondMap>.all{grid-column:1}
