@@ -51,6 +51,12 @@ export async function requireSong(db:D1Database,user:Viewer,id:string){
  const t=await db.prepare('SELECT t.extra,a.owner FROM tracks t JOIN albums a ON t.album=a.id WHERE t.id=?').bind(id).first<{extra:string,owner:string}>()
  check(t&&(await policy(db,user))(JSON.parse(t.extra),t.owner),'Трек недоступен',404)
 }
+export async function canSeeAlbum(db:D1Database,user:Viewer,album:{id:string,owner:unknown}){
+ if(user.admin||!!user.uid&&album.owner===user.uid)return true
+ const can=await policy(db,user)
+ const songs=await db.prepare('SELECT extra FROM tracks WHERE album=?').bind(album.id).all<{extra:string}>()
+ return songs.results.some(song=>can(JSON.parse(song.extra),album.owner))
+}
 export async function mediaGate(db:D1Database,user:Viewer,key:string|null){
  if(!key||user.admin)return
  const url=endpoint+key
@@ -58,6 +64,14 @@ export async function mediaGate(db:D1Database,user:Viewer,key:string|null){
  if(t){await requireSong(db,user,t.id);return}
  const old=await db.prepare("SELECT ref,json_extract(payload,'$.restricted') AS restricted,uid FROM activity WHERE kind='version' AND json_extract(payload,'$.cover')=? AND json_extract(payload,'$.song')=1 LIMIT 1").bind(url).first<{ref:string,restricted:number,uid:string}>()
  if(old){check(!old.restricted||old.uid===user.uid,'Нет файла',404);await requireSong(db,user,old.ref);return}
+ const album=await db.prepare('SELECT id,owner FROM albums WHERE cover=? OR background=?').bind(url,url).first<{id:string,owner:string}>()
+ if(album){check(await canSeeAlbum(db,user,album),'Нет файла',404);return}
+ const albumVersion=await db.prepare("SELECT ref FROM activity WHERE kind='version' AND json_extract(payload,'$.cover')=? AND coalesce(json_extract(payload,'$.song'),0)=0 LIMIT 1").bind(url).first<{ref:string}>()
+ if(albumVersion){
+  const previous=await db.prepare('SELECT id,owner FROM albums WHERE id=?').bind(albumVersion.ref).first<{id:string,owner:string}>()
+  check(previous&&await canSeeAlbum(db,user,previous),'Нет файла',404)
+  return
+ }
  const pending=await db.prepare('SELECT uid FROM media WHERE id=? AND used=0').bind(key).first<{uid:string}>()
  check(!pending||pending.uid===user.uid,'Нет файла',404)
 }
