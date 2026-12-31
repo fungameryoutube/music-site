@@ -10,49 +10,18 @@ for(let i=0;i<curve.length;i++){
  curve[i]=Math.tan(a-Math.asin(Math.sin(a)/1.48))*2.7
 }
 
+// Match the original navy underlay when the browser needs the canvas fallback.
 function paint(ctx:CanvasRenderingContext2D,login:boolean){
  const {width:w,height:h}=ctx.canvas
- ctx.save()
- ctx.scale(w/1200,h/640)
- const base=ctx.createLinearGradient(0,0,1200,640)
- ;['#092b50','#2158a5','#8299e4','#f3be9c'].forEach((v,i)=>base.addColorStop(i/3,v))
- ctx.fillStyle=base
- ctx.fillRect(0,0,1200,640)
- const bands=['#0b2d42','#164c74','#3677bc','#b1deed','#f6ac80','#db6681']
- function ribbon(y:number){
-  ctx.beginPath()
-  ctx.moveTo(-50,y+240)
-  ctx.bezierCurveTo(180,y+340,390,y-175,680,y-5)
-  ctx.bezierCurveTo(850,y+88,1020,y-185,1270,y-75)
+ ctx.fillStyle=login?'#040711':'#050812'
+ ctx.fillRect(0,0,w,h)
+ if(!login){
+  const shade=ctx.createLinearGradient(0,0,116,435)
+  shade.addColorStop(0,'#11255133')
+  shade.addColorStop(1,'#11255100')
+  ctx.fillStyle=shade
+  ctx.fillRect(0,0,w,h)
  }
- for(let i=0;i<7;i++){
-  const y=95+i*67,grad=ctx.createLinearGradient(280,y,1160,y+130)
-  grad.addColorStop(0,bands[i%6]);grad.addColorStop(.52,bands[(i+2)%6]);grad.addColorStop(1,bands[i%6])
-  ribbon(y)
-  ctx.lineTo(1270,y-5)
-  ctx.bezierCurveTo(1030,y-120,870,y+150,680,y+67)
-  ctx.bezierCurveTo(400,y-100,200,y+410,-50,y+300)
-  ctx.closePath()
-  ctx.fillStyle=grad;ctx.fill()
-  ribbon(y)
-  ctx.strokeStyle='#fdfaffb0';ctx.lineWidth=1.6;ctx.stroke()
- }
- for(let i=0;i<12;i++){
-  const x=650+i*45
-  ctx.beginPath()
-  ctx.moveTo(x-280,-30)
-  ctx.bezierCurveTo(x-220,140,x+40,225,x-25,410)
-  ctx.quadraticCurveTo(x-100,565,x+160,750)
-  ctx.strokeStyle=i%3?'#fdfaff35':'#fdfaff88';ctx.lineWidth=i%3?1.2:2.3;ctx.stroke()
- }
- ctx.strokeStyle='#fdfaff8c';ctx.lineWidth=3;ctx.beginPath()
- ctx.moveTo(20,37);ctx.bezierCurveTo(350,110,720,-15,1250,66);ctx.stroke()
- const shade=ctx.createLinearGradient(0,0,1150,400)
- shade.addColorStop(0,login?'#031330a6':'#030c24bf')
- shade.addColorStop(.52,login?'#09183e55':'#030c24c9')
- shade.addColorStop(1,login?'#05184166':'#030c2499')
- ctx.fillStyle=shade;ctx.fillRect(0,0,1200,640)
- ctx.restore()
 }
 
 function forEdges(w:number,h:number,r:number,step:number,visit:(x:number,y:number,dx:number,dy:number)=>void){
@@ -124,11 +93,11 @@ export function Liquid(){
  const canvas=useRef<HTMLCanvasElement>(null),defs=useRef<SVGDefsElement>(null)
  useEffect(()=>{
   const scene=canvas.current!,root=scene.parentElement!,svg=defs.current!
-  const ctx=scene.getContext('2d',{alpha:false,willReadFrequently:true})
   const login=root.classList.contains('entrance')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const moves=()=>!reduced.matches&&!document.querySelector('[data-motion=off]')
   const chrome='chrome' in window && CSS.supports('backdrop-filter','url("#lens")')
+  const ctx=chrome?null:scene.getContext('2d',{alpha:false,willReadFrequently:true})
   const watched=new Set<HTMLElement>(),cache=new Map<string,SVGFilterElement>()
   const previous=new WeakMap<Element,HTMLElement>()
   let seq=0,frame=0,lastPaint='',over:HTMLElement|undefined

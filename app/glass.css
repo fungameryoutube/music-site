@@ -6,13 +6,19 @@
  --glass:linear-gradient(125deg,#b9deff1a,#bfdfff06 54%,#b1daff14),#0b214668;
  --spring:cubic-bezier(.21,1.52,.41,1);
 }
-.entrance,.workspace{position:relative;isolation:isolate;background:#081939}
-.labScene{pointer-events:none;position:fixed;inset:0;width:100%;height:100%;z-index:-2}
-.entrance:before,.gateArt:before,.gateArt:after{display:none}
-.entrance:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-2;background:radial-gradient(ellipse 36% 38% at 68% 50%,#061133bc,transparent)}
-.entrance{display:flex;align-items:center;padding:clamp(20px,4vh,58px) 0}
-.gateArt{mix-blend-mode:screen;pointer-events:none;background:radial-gradient(ellipse,#0008,transparent 70%)}
-.gateArt img{mask-image:radial-gradient(ellipse closest-side,#000 79%,transparent 100%);filter:contrast(1.13) saturate(1.1)}
+.entrance,.workspace{position:relative;isolation:isolate}
+.workspace{background:linear-gradient(165deg,#11255133,transparent 450px),rgba(5,8,18,.62)}
+.entrance{background:rgba(3,5,17,.42);display:flex;align-items:center;padding:clamp(20px,4vh,58px) 0}
+.labScene,.stage{pointer-events:none;position:fixed;inset:0;width:100%;height:100%;z-index:-3}
+.stage{z-index:-2;opacity:0;transition:opacity .6s ease}
+.stage.on{opacity:1}
+.stage.on[data-quality=performance]{opacity:.72}
+.stage canvas{display:block;width:100%;height:100%}
+.workspace .atmos{z-index:-1;opacity:.55}
+.entrance:before{z-index:-1}
+.gateArt{pointer-events:none}
+@media(prefers-reduced-motion:reduce){.stage{display:none}}
+[data-motion=off] .stage{display:none}
 .entrance .accessPane{
  position:relative;min-height:auto;width:clamp(391px,34vw,502px);min-width:0;
  margin-left:7vw;padding:clamp(30px,3vw,48px);gap:clamp(23px,4vh,54px);border-radius:42px;
@@ -70,8 +76,6 @@ dialog::backdrop{background:#010a2094;backdrop-filter:blur(3px)}
  background:var(--glass);box-shadow:var(--rim),var(--float);border:1px solid #daf5ff54;
 }
 .workspace .feature,.workspace .albumHead{border-radius:34px}
-.workspace .featureBg{opacity:.55}
-.workspace :is(.feature,.albumHead):before{background:linear-gradient(112deg,#030f2bc9,#06163362 64%,#15245122)}
 .workspace .feature:after{background:radial-gradient(ellipse 400px 240px at var(--sx,20%) var(--sy,0%),#c6f3ff24,transparent);animation:none;inset:0;pointer-events:none}
 .bondCore,.bondLinks button,.workspace .trackRow:hover,.playlistRow:hover,.queueRow:hover,.workspace .menu button:hover{background:#b3dfff1c;border-color:#cfeaff4d}
 .tileButton{transform:perspective(850px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .28s}
@@ -131,7 +135,6 @@ body input[type=range]:active::-moz-range-thumb{transform:scale(1.65,1.52);backg
 }
 @media(max-width:760px){
  .entrance{padding:calc(clamp(115px,24svh,204px) + env(safe-area-inset-top)) 0 calc(16px + env(safe-area-inset-bottom))}
- .entrance:after{background:radial-gradient(ellipse 62% 19% at 50% 11%,#061133bc,transparent)}
  .entrance .gateArt{inset:0 0 auto;justify-content:center;height:clamp(180px,36svh,310px)}
  .entrance .gateArt img{width:min(87vw,46svh);margin:-1svh 0 0}
  .entrance .accessPane{width:min(92vw,428px);margin:0;padding:24px;gap:21px;border-radius:32px;background-color:#081b3c91}
@@ -148,7 +151,6 @@ body input[type=range]:active::-moz-range-thumb{transform:scale(1.65,1.52);backg
  .workspace .feature,.workspace .albumHead,dialog[open]:not(.cinema){border-radius:25px}
  .workspace .tools>.icon{height:36px;width:36px}
  .workspace .profile{padding-right:5px}
- .workspace :is(.feature,.albumHead):before{background:linear-gradient(0deg,#020e27e0,#071d4288 54%,transparent)}
 }
 @media(max-height:650px) and (max-width:760px){
  .entrance{padding-top:18px}

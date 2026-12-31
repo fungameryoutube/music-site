@@ -18,7 +18,7 @@ function quality():Quality{
 function webgl(){
  try{
   const canvas=document.createElement('canvas')
-  return !!(canvas.getContext('webgl2')||canvas.getContext('webgl'))
+  return !!canvas.getContext('webgl2')
  }catch{return false}
 }
 
@@ -35,9 +35,10 @@ export function Stage({audio,playing=false,cover}:{audio?:React.RefObject<HTMLAu
   if(still()||!webgl()||!host.current)return
   const root=host.current
   const level=quality()
-  document.documentElement.dataset.gfx=level
+  root.dataset.quality=level
   const count=level==='high'?1800:level==='balanced'?780:260
-  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:level!=='performance',powerPreference:'high-performance'})
+  let renderer:THREE.WebGLRenderer
+  try{renderer=new THREE.WebGLRenderer({alpha:true,antialias:level!=='performance',powerPreference:'high-performance'})}catch{return}
   renderer.setPixelRatio(Math.min(level==='high'?1.6:1.15,devicePixelRatio||1))
   renderer.setClearColor(0x000000,0)
   renderer.outputColorSpace=THREE.SRGBColorSpace

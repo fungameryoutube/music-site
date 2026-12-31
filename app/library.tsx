@@ -1,8 +1,10 @@
 'use client'
-import React,{useEffect,useRef,useState} from 'react'
+import React,{lazy,Suspense,useEffect,useRef,useState} from 'react'
 import {InvitationGate} from './account'
 import {World,HomeMix,useWorld,routeTo} from './world'
 import {Liquid} from './liquid'
+import {Atmosphere} from './visuals'
+const Stage=lazy(()=>import('./stage').then(m=>({default:m.Stage})))
 import {Bell,ListMusic,Orbit,History,AudioLines,ChevronDown,ChevronLeft,ChevronRight,Clapperboard,Disc3,Ellipsis,Film,Heart,House,Info,ListEnd,ListPlus,MessageCircle,Mic2,Music2,Pencil,Plus,Search,Share2,UserRound,X,Upload,LockKeyhole} from 'lucide-react'
 import {type Album,type Catalog,type Track,imageFor,numTracks,clock,albumOrder,roleName} from '@/lib/music'
 import {usePlayer,PlayerBar,Listening} from './player'
@@ -275,6 +277,7 @@ export default function Library({initial}:{initial:Catalog}){
  const numAlbums=(x:number)=>x+' '+(x%100>=11&&x%100<=14?'альбомов':x%10===1?'альбом':x%10>=2&&x%10<=4?'альбома':'альбомов')
  return <div className={'workspace'+(current&&!player.blind?' hasPlayer':'')}>
   <Liquid/>
+  {w.prefs.motion!==false&&<><Suspense fallback={null}><Stage audio={player.audio} playing={player.playing&&!player.blind} cover={album?.cover||(!player.blind&&current?imageFor(current,lookup(current)):undefined)}/></Suspense><Atmosphere art={album?.cover||(!player.blind&&current?imageFor(current,lookup(current)):undefined)}/></>}
 
   <aside className="rail">
    {brand}
