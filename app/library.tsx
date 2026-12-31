@@ -7,6 +7,7 @@ import {Atmosphere} from './visuals'
 const Stage=lazy(()=>import('./stage').then(m=>({default:m.Stage})))
 import {Bell,ListMusic,Orbit,History,AudioLines,ChevronDown,ChevronLeft,ChevronRight,Clapperboard,Disc3,Ellipsis,Film,Heart,House,Info,ListEnd,ListPlus,MessageCircle,Mic2,Music2,Pencil,Plus,Search,Share2,UserRound,X,Upload,LockKeyhole} from 'lucide-react'
 import {type Album,type Catalog,type Track,imageFor,numTracks,clock,albumOrder,roleName} from '@/lib/music'
+import {forgetLyrics,paintLyrics,rememberLyrics,rememberSavedLyrics} from '@/lib/lyrics-cache'
 import {usePlayer,PlayerBar,Listening} from './player'
 import {Tools} from './editor'
 import {Icon,Like,State,Avatar,Modal,read,post,worldPost,msg,keepArt,type Change,type Layer} from './ui'
@@ -21,9 +22,6 @@ function guestLikes():string[]{
  try{const parsed=JSON.parse(localStorage.getItem(guestKey)||'[]');return Array.isArray(parsed)?parsed:[]}catch{return []}
 }
 function normalize(s:string){return s.toLowerCase().replaceAll('ё','е').trim()}
-function paintLyrics(catalog:Catalog,cache:Record<string,string>):Catalog{
- return {...catalog,tracks:catalog.tracks.map(t=>cache[t.id]!=null?{...t,lyrics:cache[t.id]}:{...t,lyrics:t.lyrics||''})}
-}
 function route(){return window.location.hash.slice(1)||'home'}
 function Playing(){return <span className="bars"><i/><i/><i/><i/></span>}
 function recs(tracks:Track[],recent:string[],likes:string[]){
@@ -54,7 +52,7 @@ export default function Library({initial}:{initial:Catalog}){
  const allTracks=useRef(data.tracks)
  allTracks.current=data.tracks
  const remember=(rows:{id:string,lyrics:string}[])=>{
-  for(const row of rows)lyricCache.current[row.id]=row.lyrics||''
+  rememberLyrics(lyricCache.current,rows)
   setData(prev=>paintLyrics(prev,lyricCache.current))
  }
  function notify(message:string){
@@ -213,6 +211,15 @@ export default function Library({initial}:{initial:Catalog}){
  },[])
  const change:Change=async(action,body={})=>{
   const result=await post(action,body)
+  if(action==='track'){
+   const id=String(body.id||result.id||'')
+   rememberSavedLyrics(lyricCache.current,id,String(body.lyrics??''))
+   if(id){
+    try{rememberLyrics(lyricCache.current,[await read<{id:string,lyrics:string}>('/api/music?song='+encodeURIComponent(id))])}
+    catch{}
+   }
+  }
+  if(action==='dropTrack')forgetLyrics(lyricCache.current,String(body.id||''))
   const fresh=paintLyrics(await read<Catalog>(),lyricCache.current)
   if(!fresh.signedIn)fresh.likes=guestLikes()
   setData(fresh)

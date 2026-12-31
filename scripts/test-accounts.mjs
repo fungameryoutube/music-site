@@ -1,5 +1,6 @@
 import {Miniflare} from 'miniflare'
 import {albumOrder,leadIn,vocalCues,cueIndex} from '../lib/music.ts'
+import {canSaveEditedLyrics,lyricsAlreadyLoaded,lyricsStateAfterLoad,paintLyrics,rememberLyrics,rememberSavedLyrics} from '../lib/lyrics-cache.ts'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import {strict as assert} from 'node:assert'
@@ -9,6 +10,19 @@ assert.equal(cues.length,2)
 assert.deepEqual([0,7.88,8.88,9.88,10.88].map(t=>leadIn(cues[0].at,t)),['♪','3','2','1',null])
 assert.equal(cueIndex(cues,10.88),0)
 assert.equal(cueIndex(cues,13.12),1)
+// Catalog refresh returns empty lyrics. After a save the client must replace the cached text,
+// otherwise paintLyrics would show the previous lyricCache value. A failed lyrics request
+// must keep the editor from saving, even if the field is empty.
+const listed={tracks:[{id:'demo-0',lyrics:'',hasLyrics:true}]}
+const cache={'demo-0':'старый текст'}
+rememberLyrics(cache,[{id:'demo-0',lyrics:'старый текст'}])
+assert.equal(paintLyrics(listed,cache).tracks[0].lyrics,'старый текст')
+rememberSavedLyrics(cache,'demo-0','новый текст после правки')
+assert.equal(paintLyrics(listed,cache).tracks[0].lyrics,'новый текст после правки')
+assert.equal(lyricsAlreadyLoaded({lyrics:'',hasLyrics:true}),false)
+assert.equal(canSaveEditedLyrics(lyricsStateAfterLoad(false)),false)
+assert.equal(canSaveEditedLyrics({ready:true,failed:false}),true)
+assert.equal(canSaveEditedLyrics({ready:false,failed:false}),false)
 assert.equal(vocalCues('[00:00.00]1\n[00:02.30]Один')[0].line,'1')
 assert.deepEqual(albumOrder([{id:'b',created:2,position:0},{id:'a',created:1,position:0},{id:'c',created:3,position:2}]).map(t=>t.id),['a','c','b'])
 console.log('PASS Album order, instrumental intro and timed lyrics')
@@ -126,6 +140,16 @@ try{
  const single=own.tracks.find(x=>x.id===t)
  assert.ok(single.mine&&single.genre==='Хип-хоп'&&single.video===video&&own.albums.find(a=>a.id===single.album).singles)
  assert.ok(!single.lyrics&&single.hasLyrics)
+ assert.equal((await (await send('/api/music?song='+t,artist)).json()).lyrics,input.lyrics)
+ const editedLyrics='Новая строка после правки'
+ await mutate(artist,'track',{...input,id:t,lyrics:editedLyrics})
+ const afterEdit=await read(artist)
+ const edited=afterEdit.tracks.find(x=>x.id===t)
+ assert.ok(!edited.lyrics&&edited.hasLyrics)
+ assert.equal((await (await send('/api/music?song='+t,artist)).json()).lyrics,editedLyrics)
+ assert.ok((await (await send('/api/music?q='+encodeURIComponent('Новая строка'),artist)).json()).matches.includes(t))
+ assert.ok(!(await (await send('/api/music?q='+encodeURIComponent('Скрытая строка'),artist)).json()).matches.includes(t))
+ await mutate(artist,'track',{...input,id:t,lyrics:input.lyrics})
  assert.equal((await (await send('/api/music?song='+t,artist)).json()).lyrics,input.lyrics)
  await send(video,'',401)
  assert.deepEqual(Buffer.from(await (await send(video,artist,206,null,{range:'bytes=1-7'})).arrayBuffer()),stub.subarray(1,8))
