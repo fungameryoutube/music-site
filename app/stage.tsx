@@ -30,6 +30,7 @@ const planetVert=`varying vec3 vNormal;varying vec3 vView;varying vec2 vUv;void 
 const airFrag=`varying vec3 vNormal;varying vec3 vView;varying vec2 vUv;void main(){float f=pow(1.-max(dot(normalize(vNormal),normalize(vView)),0.),2.15);gl_FragColor=vec4(.45,.72,1.,f*.62);}`
 
 function dressTree(tree:THREE.Group,height:number){
+ const phone=innerWidth<760
  const bulbs=[0xff5d6c,0xffd36a,0x7ec8ff,0x7dffb2,0xff8ad4,0xfff1b0]
  const lights:THREE.Mesh[]=[]
  const count=22
@@ -38,7 +39,7 @@ function dressTree(tree:THREE.Group,height:number){
   const y=-height*.38+t*height*.72
   const radius=height*(.28*(1-t)+.05)
   const a=i*2.15
-  const bulb=new THREE.Mesh(new THREE.SphereGeometry(height*.028,8,8),new THREE.MeshBasicMaterial({color:bulbs[i%bulbs.length]}))
+  const bulb=new THREE.Mesh(new THREE.SphereGeometry(height*(phone?.074:.062),8,8),new THREE.MeshBasicMaterial({color:bulbs[i%bulbs.length]}))
   bulb.position.set(Math.cos(a)*radius,y,Math.sin(a)*radius)
   tree.add(bulb)
   lights.push(bulb)
@@ -49,11 +50,11 @@ function dressTree(tree:THREE.Group,height:number){
   const y=-height*.32+t*height*.62
   const radius=height*(.24*(1-t)+.04)
   const a=i*1.7+.4
-  const ball=new THREE.Mesh(new THREE.SphereGeometry(height*.038,10,10),new THREE.MeshStandardMaterial({color:ornaments[i%ornaments.length],metalness:.45,roughness:.28,emissive:ornaments[i%ornaments.length],emissiveIntensity:.18}))
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(height*(phone?.086:.074),10,10),new THREE.MeshStandardMaterial({color:ornaments[i%ornaments.length],metalness:.35,roughness:.24,emissive:ornaments[i%ornaments.length],emissiveIntensity:phone?1.45:1.15}))
   ball.position.set(Math.cos(a)*radius,y,Math.sin(a)*radius)
   tree.add(ball)
  }
- const star=new THREE.Mesh(new THREE.OctahedronGeometry(height*.07),new THREE.MeshBasicMaterial({color:0xffe08a}))
+  const star=new THREE.Mesh(new THREE.OctahedronGeometry(height*(phone?.12:.09)),new THREE.MeshBasicMaterial({color:0xffe08a}))
  star.position.y=height*.48
  tree.add(star)
  return lights
@@ -147,7 +148,7 @@ export function Stage({audio,playing=false,cover}:{audio?:React.RefObject<HTMLAu
   scene.add(stars)
 
   const radius=level==='performance'?.78:1.02
-  const segments=level==='high'?64:level==='balanced'?48:36
+  const segments=level==='high'?64:48
   const earthMat=new THREE.MeshPhongMaterial({color:0x2a6cb0,specular:0x6a9ec8,shininess:12,emissive:0x163056,emissiveIntensity:.42})
   const planet=new THREE.Mesh(new THREE.SphereGeometry(radius,segments,Math.round(segments*.75)),earthMat)
   planet.rotation.z=.41
@@ -163,17 +164,38 @@ export function Stage({audio,playing=false,cover}:{audio?:React.RefObject<HTMLAu
   let lights=dressTree(tree,1.05)
   tree.scale.setScalar(level==='performance'?1.15:1.35)
   scene.add(planet,clouds,air,tree)
+  let treeMinX=-.52
+  let treeMaxX=.52
+  let treeMinY=-.7
+  let treeMaxY=.7
+  let treeMinZ=-.42
+  let treeMaxZ=.42
   let treeHalfW=.52
   let treeHalfH=.7
   let planetBase=1
   let treeBase=tree.scale.x
+  let placed={cx:0,cy:0,radiusPx:0}
+  let pathHigh=false
   const refreshTreeBounds=()=>{
    const scale=tree.scale.x||1
+   const px=tree.position.x,py=tree.position.y,pz=tree.position.z
+   const rx=tree.rotation.x,ry=tree.rotation.y,rz=tree.rotation.z
+   tree.position.set(0,0,0)
+   tree.rotation.set(0,0,0)
    tree.scale.setScalar(1)
-   const size=new THREE.Box3().setFromObject(tree).getSize(new THREE.Vector3())
+   tree.updateMatrixWorld(true)
+   const box=new THREE.Box3().setFromObject(tree)
    tree.scale.setScalar(scale)
-   treeHalfW=Math.max(.36,size.x*.5)
-   treeHalfH=Math.max(.48,size.y*.5)
+   tree.position.set(px,py,pz)
+   tree.rotation.set(rx,ry,rz)
+   treeMinX=box.min.x
+   treeMaxX=box.max.x
+   treeMinY=box.min.y
+   treeMaxY=box.max.y
+   treeMinZ=box.min.z
+   treeMaxZ=box.max.z
+   treeHalfW=Math.max(.28,(treeMaxX-treeMinX)*.5)
+   treeHalfH=Math.max(.4,(treeMaxY-treeMinY)*.5)
   }
   refreshTreeBounds()
 
@@ -206,13 +228,13 @@ export function Stage({audio,playing=false,cover}:{audio?:React.RefObject<HTMLAu
    earthMat.map=day
    earthMat.emissiveMap=night
    earthMat.emissive.set(0xffe6b0)
-   earthMat.emissiveIntensity=.55
+   earthMat.emissiveIntensity=.92
    earthMat.color.set(0xffffff)
    earthMat.needsUpdate=true
    cloudMap.wrapS=THREE.RepeatWrapping
    cloudMap.wrapT=THREE.ClampToEdgeWrapping
    cloudMat.alphaMap=cloudMap
-   cloudMat.opacity=level==='performance'?.42:.5
+   cloudMat.opacity=level==='performance'?.62:.68
    cloudMat.needsUpdate=true
   }).catch(()=>{})
 
@@ -257,8 +279,10 @@ export function Stage({audio,playing=false,cover}:{audio?:React.RefObject<HTMLAu
     const mesh=node as THREE.Mesh
     if(!mesh.isMesh)return
     const material=mesh.material as THREE.MeshStandardMaterial
-    material.roughness=.62
-    material.metalness=.08
+    material.roughness=.55
+    material.metalness=.06
+    material.emissive=new THREE.Color(0x2f8a48)
+    material.emissiveIntensity=innerWidth<760?1.45:1.2
    })
    tree.add(model)
    lights=dressTree(tree,1.12)
@@ -270,73 +294,51 @@ export function Stage({audio,playing=false,cover}:{audio?:React.RefObject<HTMLAu
    const halfH=Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*dist
    return {halfH,halfW:halfH*camera.aspect}
   }
-  const pxPerWorld=(z:number)=>innerHeight/(2*viewHalf(z).halfH)
+  const viewSize=()=>({w:root.clientWidth||innerWidth,h:root.clientHeight||innerHeight})
+  const pxPerWorld=(z:number)=>viewSize().h/(2*viewHalf(z).halfH)
   const toWorld=(sx:number,sy:number,z:number)=>{
+   const {w,h}=viewSize()
    const {halfH,halfW}=viewHalf(z)
-   return {x:(sx/Math.max(1,innerWidth)-.5)*2*halfW,y:(.5-sy/Math.max(1,innerHeight))*2*halfH}
+   return {x:(sx/Math.max(1,w)-.5)*2*halfW,y:(.5-sy/Math.max(1,h))*2*halfH}
   }
   const toScreen=(x:number,y:number,z:number)=>{
+   const {w,h}=viewSize()
    const {halfH,halfW}=viewHalf(z)
-   return {x:innerWidth*(.5+x/(2*halfW)),y:innerHeight*(.5-y/(2*halfH))}
+   return {x:w*(.5+x/(2*halfW)),y:h*(.5-y/(2*halfH))}
   }
 
-  const treeScaleFor=(heightPx:number,widthPx:number,px:number)=>clamp(Math.min(heightPx/(treeHalfH*2.35*px),widthPx/(treeHalfW*2.6*px)),.12,1.2)
+  const scaleForHeight=(heightPx:number,px:number)=>clamp(heightPx/(Math.max(.2,treeMaxY-treeMinY)*px),.28,1.9)
   const place=()=>{
-   const mobile=innerWidth<760
+   const {w,h}=viewSize()
+   const mobile=w<760
    const login=!audio
-   const w=innerWidth,h=innerHeight
    const planetPx=pxPerWorld(-.4)
    const treePx=pxPerWorld(-.05)
+   const radiusPx=mobile?clamp(w*.40,146,164):clamp(h*.30,236,278)
+   const treeHeight=mobile?clamp(h*.30,224,258):clamp(h*.36,300,336)
+   planetBase=radiusPx/(radius*planetPx)
+   treeBase=scaleForHeight(treeHeight,treePx)
+   let cx=w-radiusPx-24
+   let cy=radiusPx*.78
    if(login&&!mobile){
-    const pane=boxOf('.accessPane')
-    const tape=boxOf('.gateArt img')
-    const topBand=Math.max(58,Math.min(pane?.top??h*.12,(tape?.top??h*.13)-16)-4)
-    const radiusPx=clamp((topBand-16)*.5,24,42)
-    planetBase=radiusPx/(radius*planetPx)
-    const world=toWorld(w-radiusPx-16,radiusPx+8,-.4)
-    planet.position.set(world.x,world.y,-.4)
-    const lane=Math.max(54,(pane?.left??w*.07)-10)
-    const bottomBand=Math.max(46,h-(tape?.bottom??h*.86)-12)
-    treeBase=treeScaleFor(Math.min(topBand-20,bottomBand-12),lane-8,treePx)
-   }else if(login&&mobile){
-    const pane=boxOf('.accessPane')
-    const upperTop=Math.max(8,(pane?.top??h*.28)-54)
-    const upperBot=(pane?.top??h*.28)-4
-    const lowerTop=(pane?.bottom??h*.92)+2
-    const lowerBot=h-2
-    const upperBand=Math.max(30,upperBot-upperTop)
-    const lowerBand=Math.max(28,lowerBot-lowerTop)
-    const radiusPx=clamp(upperBand*.46,16,Math.max(16,upperBand/2-2))
-    planetBase=radiusPx/(radius*planetPx)
-    const world=toWorld(w-radiusPx-14,(upperTop+upperBot)/2,-.4)
-    planet.position.set(world.x,world.y,-.4)
-    treeBase=treeScaleFor(Math.min(upperBand,lowerBand)-4,Math.min(72,w*.24),treePx)
-   }else if(mobile){
-    const feature=boxOf('.feature')
-    const bond=boxOf('.bondMap')
-    const gapTop=(feature?.bottom??h*.5)+4
-    const gapBot=(bond?.top??gapTop+70)-4
-    const gap=Math.max(52,gapBot-gapTop)
-    const radiusPx=clamp(gap*.42,22,32)
-    planetBase=radiusPx/(radius*planetPx)
-    const world=toWorld(w-radiusPx-14,(gapTop+gapBot)/2,-.4)
-    planet.position.set(world.x,world.y,-.4)
-    const header=boxOf('.workspace .header')
-    treeBase=treeScaleFor(Math.min(gap-12,(header?.height??68)-14),Math.min(52,w*.18),treePx)
+    cx=w-radiusPx-40
+    cy=radiusPx*.82
+   }else if(!login&&!mobile){
+    cx=w-radiusPx-36
+    cy=h*.68
+   }else if(login&&pathHigh){
+    cx=w*.5
+    cy=h*.86
+   }else if(login){
+    cx=w*.48
+    cy=radiusPx+36
    }else{
-    const feature=boxOf('.feature')
-    const bond=boxOf('.bondMap')
-    const bar=boxOf('.workspace .bar')
-    const gapTop=(feature?.bottom??h*.42)+6
-    const gapBot=(bond?.top??gapTop+88)-6
-    const gap=Math.max(64,gapBot-gapTop)
-    const radiusPx=clamp(gap*.4,28,40)
-    planetBase=radiusPx/(radius*planetPx)
-    const world=toWorld(w-radiusPx-26,(gapTop+gapBot)/2,-.4)
-    planet.position.set(world.x,world.y,-.4)
-    const lowerBand=Math.max(52,(bar?.top??h-96)-(bond?.bottom??h*.78)-10)
-    treeBase=treeScaleFor(Math.min(lowerBand,gap-12),88,treePx)
+    cx=w*.52
+    cy=radiusPx+24
    }
+   placed={cx,cy,radiusPx}
+   const world=toWorld(cx,cy,-.4)
+   planet.position.set(world.x,world.y,-.4)
    tree.scale.setScalar(treeBase)
    planet.scale.setScalar(planetBase)
    clouds.scale.setScalar(planetBase)
@@ -370,6 +372,7 @@ export function Stage({audio,playing=false,cover}:{audio?:React.RefObject<HTMLAu
    const sound=readAudio(!!live.current.playing)
    const t=clock.getElapsedTime()
    const bass=sound.live?sound.bass:0
+   pathHigh=dwell(t,(!audio)?.16:.2)<.5
    ;(stars.material as THREE.ShaderMaterial).uniforms.uTime.value=t
    planet.rotation.y=t*.045
    clouds.rotation.y=t*.062
@@ -380,117 +383,95 @@ export function Stage({audio,playing=false,cover}:{audio?:React.RefObject<HTMLAu
    air.scale.copy(planet.scale)
    tree.scale.setScalar(treeBase)
    const login=!audio
-   const mobile=innerWidth<760
-   const w=innerWidth,h=innerHeight
+   const {w,h}=viewSize()
+   const mobile=w<760
    const treePx=pxPerWorld(-.05)
    const planetPx=pxPerWorld(-.4)
-   const treeW=treeHalfW*2.3*treeBase*treePx
-   const treeH=treeHalfH*2.15*treeBase*treePx
+   const treeH=(treeMaxY-treeMinY)*treeBase*treePx
+   const reachX=(Math.max(Math.abs(treeMinX),Math.abs(treeMaxX),Math.abs(treeMinZ),Math.abs(treeMaxZ))+.08)*treeBase*treePx
+   const reachTop=(treeMaxY+.1)*treeBase*treePx
+   const reachBottom=(treeMinY-.06)*treeBase*treePx
+   const treeW=Math.max(reachX*2,treeH*.55)
    const earth=toScreen(planet.position.x,planet.position.y,-.4)
    const earthR=radius*1.08*planet.scale.x*planetPx
-   const clearR=earthR+Math.max(treeW,treeH)*.42+10
-   let sx=w*.5,sy=h*.5
-   let minX=treeW/2+8,maxX=w-treeW/2-8,minY=treeH/2+8,maxY=h-treeH/2-8
-   if(login&&!mobile){
-    const pane=boxOf('.accessPane')
-    const tape=boxOf('.gateArt img')
-    const topBand=Math.min(pane?.top??h*.12,(tape?.top??h*.13)-16)-4
-    const topY=clamp(treeH/2+8,treeH/2+8,Math.max(treeH/2+8,topBand-treeH/2-4))
-    const botY=clamp((tape?.bottom??h*.84)+treeH/2+8,treeH/2+8,h-treeH/2-10)
-    const lane=pane?.left??w*.07
-    const leftX=clamp(treeW/2+14,treeW/2+12,Math.max(treeW/2+12,lane-treeW/2-6))
-    const topRight=clamp(earth.x-clearR-8,leftX+10,w-treeW/2-12)
-    const botLeft=clamp((pane?.right??w*.42)+treeW/2+12,treeW/2+8,w-treeW/2-12)
-    const botRight=clamp(w-treeW/2-14,botLeft,w-treeW/2-10)
-    const phase=(t*.05)%1
-    if(phase<.32){
-     const k=phase/.32
-     sx=leftX+(topRight-leftX)*k
-     sy=topY
-    }else if(phase<.5){
-     const k=(phase-.32)/.18
-     sx=leftX
-     sy=topY+(botY-topY)*k
-    }else if(phase<.82){
-     const k=(phase-.5)/.32
-     sx=botLeft+(botRight-botLeft)*k
-     sy=botY
-    }else{
-     const k=(phase-.82)/.18
-     sx=leftX
-     sy=botY+(topY-botY)*k
-    }
-    minX=treeW/2+6;maxX=w-treeW/2-8;minY=treeH/2+4;maxY=h-treeH/2-6
-   }else if(login&&mobile){
-    const pane=boxOf('.accessPane')
-    const upperTop=Math.max(8,(pane?.top??h*.28)-54)
-    const upperBot=(pane?.top??h*.28)-4
-    const lowerTop=(pane?.bottom??h*.92)+2
-    const lowerBot=h-2
-    const high=dwell(t,.22)<.5
-    const bandTop=high?upperTop:lowerTop
-    const bandBot=high?upperBot:lowerBot
-    sy=clamp((bandTop+bandBot)/2,bandTop+treeH/2+1,bandBot-treeH/2-1)
-    minX=treeW/2+8
-    maxX=high?Math.min(w-treeW/2-8,earth.x-clearR):w-treeW/2-8
-    if(maxX<minX+8)maxX=minX+8
-    minY=bandTop+treeH/2
-    maxY=Math.max(minY,bandBot-treeH/2)
-    const span=Math.max(8,maxX-minX)
-    sx=minX+span*(.12+.76*dwell(t,.17))
-   }else if(mobile){
-    const header=boxOf('.workspace .header')
-    const feature=boxOf('.feature')
-    const bond=boxOf('.bondMap')
-    const topY=clamp(treeH/2+6,treeH/2+6,Math.max(treeH/2+6,(header?.bottom??70)-treeH/2-4))
-    const lowY=clamp((bond?.top??h*.58)-treeH/2-8,Math.max(treeH/2+8,(feature?.bottom??h*.5)+treeH/2+4),h-treeH/2-8)
-    const heading=boxOf('.bondSection h2')
-    minX=treeW/2+18;maxX=w-treeW/2-18
-    minY=treeH/2+6;maxY=Math.max(lowY,topY)
-    const high=dwell(t,.28)<.5
-    sy=high?topY:lowY
-    if(high){
-     const mark=boxOf('.workspace .header button')
-     minX=Math.max(minX,(mark?.right??46)+treeW/2+6)
-     maxX=Math.min(maxX,96-treeW/2)
-     if(maxX<minX){minX=treeW/2+8;maxX=minX}
-    }else{
-     minX=Math.max(minX,(heading?.right??w*.58)+treeW/2+8)
-     maxX=Math.min(maxX,earth.x-clearR)
-    }
-    if(maxX<minX)maxX=minX
-    const span=Math.max(8,maxX-minX)
-    sx=high?minX+span*(.2+.58*dwell(t,.19)):minX+span*(.2+.6*dwell(t,.17))
-   }else{
-    const bar=boxOf('.workspace .bar')
-    const rail=boxOf('.workspace .rail')
-    const feature=boxOf('.feature')
-    const bond=boxOf('.bondMap')
-    const sideRail=!!rail&&rail.height>rail.width
-    const left=sideRail?rail.right:16
-    minX=left+treeW/2+16
-    maxX=w-treeW/2-18
-    const gapTop=(feature?.bottom??h*.42)+treeH/2+4
-    const gapBot=(bond?.top??gapTop+80)-treeH/2-4
-    const topY=clamp((gapTop+Math.max(gapTop,gapBot))/2,treeH/2+10,h-treeH/2-10)
-    const lowTop=(bond?.bottom??h*.78)+treeH/2+8
-    const lowBot=(bar?.top??h-90)-treeH/2-8
-    const lowY=clamp((lowTop+lowBot)/2,Math.min(lowTop,lowBot),Math.max(lowTop,lowBot))
-    minY=treeH/2+8;maxY=h-treeH/2-8
-    const high=dwell(t,.3)<.5
-    sy=high?topY:lowY
-    if(high)minX=Math.max(minX,Math.min(680,maxX-treeW))
-    maxX=Math.min(maxX,earth.x-clearR)
-    if(maxX<minX+8)maxX=minX+8
-    const span=Math.max(8,maxX-minX)
-    sx=minX+span*(.1+.72*dwell(t,.2))
+   const margin=mobile?20:18
+   const treeBox=(x:number,y:number)=>({
+    left:x-reachX,
+    right:x+reachX,
+    top:y-reachTop,
+    bottom:y-reachBottom
+   })
+   const clampTree=(x:number,y:number)=>{
+    let box=treeBox(x,y)
+    if(box.left<margin)x+=margin-box.left
+    if(box.right>w-margin)x-=box.right-(w-margin)
+    box=treeBox(x,y)
+    if(box.top<margin)y+=margin-box.top
+    if(box.bottom>h-margin)y-=box.bottom-(h-margin)
+    return {x,y}
    }
-   ;({x:sx,y:sy}=separateFromEarth(sx,sy,earth.x,earth.y,clearR))
-   sx=clamp(sx,minX,maxX)
-   sy=clamp(sy,minY,maxY)
-   ;({x:sx,y:sy}=separateFromEarth(sx,sy,earth.x,earth.y,clearR))
-   sx=clamp(sx,minX,maxX)
-   sy=clamp(sy,minY,maxY)
+   const hitsEarth=(x:number,y:number,pad:number)=>{
+    const box=treeBox(x,y)
+    const cx=clamp(earth.x,box.left,box.right)
+    const cy=clamp(earth.y,box.top,box.bottom)
+    return Math.hypot(cx-earth.x,cy-earth.y)<earthR+pad
+   }
+   const clearTree=(x:number,y:number)=>{
+    let next=clampTree(x,y)
+    if(!hitsEarth(next.x,next.y,10))return next
+    const away=separateFromEarth(next.x,next.y,earth.x,earth.y,earthR+Math.hypot(treeW,treeH)*.42+12)
+    next=clampTree(away.x,away.y)
+    if(!hitsEarth(next.x,next.y,10))return next
+    const tries=[
+     {x:next.x,y:earth.y-earthR-treeH*.55-12},
+     {x:next.x,y:earth.y+earthR+treeH*.55+12},
+     {x:earth.x-earthR-treeW*.55-12,y:next.y},
+     {x:earth.x+earthR+treeW*.55+12,y:next.y},
+     {x:margin+treeW*.5,y:margin+treeH*.5},
+     {x:w-margin-treeW*.5,y:h-margin-treeH*.5}
+    ]
+    for(const trial of tries){
+     const placed=clampTree(trial.x,trial.y)
+     if(!hitsEarth(placed.x,placed.y,10))return placed
+    }
+    return next
+   }
+   const minX=margin+reachX
+   const maxX=w-margin-reachX
+   const minY=margin+reachTop
+   const maxY=h-margin+reachBottom
+   const high=dwell(t,login?.16:.2)<.5
+   pathHigh=high
+   const travel=dwell(t,.14)
+   let sx=minX+(maxX-minX)*(.16+.68*travel)
+   let sy=high?minY+6:maxY-4
+   if(mobile&&login){
+    const tape=boxOf('.gateArt img')
+    sy=high?clamp((tape?.bottom??218)+treeH*.52+6,minY,maxY):clamp(h*.72,minY,maxY)
+    sx=clamp(w*.5+(travel-.5)*16,minX,maxX)
+   }else if(mobile){
+    const feature=boxOf('.feature')
+    sy=high
+     ?clamp((feature?.bottom??435)+treeH*.34,minY,maxY)
+     :clamp(h*.66,minY,maxY)
+    sx=clamp(w*(high?.58:.40)+(travel-.5)*14,minX,maxX)
+   }else if(!login){
+    const feature=boxOf('.feature')
+    const bond=boxOf('.bondMap')
+    const left=Math.max(minX,((boxOf('.workspace .rail')?.right)??250)+reachX+18)
+    const right=Math.min(maxX,(feature?.right??w)-reachX-12)
+    sy=high
+     ?clamp(h*.28,minY,maxY)
+     :clamp(h*.68,minY,maxY)
+    sx=clamp(132+travel*10,minX,maxX)
+   }else{
+    const pane=boxOf('.accessPane')
+    const left=Math.max(minX,(pane?.left??100)+reachX+8)
+    const right=Math.min(maxX,(pane?.right??590)-reachX-8)
+    sy=high?clamp(h*.24,minY,maxY):clamp(h*.70,minY,maxY)
+    sx=clamp(left+(Math.max(left,right)-left)*(.25+.5*travel),left,Math.max(left,right))
+   }
+   ;({x:sx,y:sy}=clearTree(sx,sy))
    const world=toWorld(sx,sy,-.05)
    tree.position.set(world.x,world.y,-.05)
    tree.rotation.y=t*.22
