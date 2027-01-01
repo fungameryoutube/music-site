@@ -12,7 +12,7 @@
 .labScene,.stage{pointer-events:none;position:fixed;inset:0;width:100%;height:100%;z-index:-3}
 .stage{z-index:-2;opacity:0;transition:opacity .6s ease}
 .stage.on{opacity:1}
-.stage.on[data-quality=performance]{opacity:.72}
+.stage.on[data-quality=performance]{opacity:.94}
 .stage canvas{display:block;width:100%;height:100%}
 .workspace .atmos{z-index:-1;opacity:.55}
 .entrance:before{z-index:-1}
